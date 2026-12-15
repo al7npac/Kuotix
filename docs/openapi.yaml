@@ -1,0 +1,14 @@
+﻿openapi: 3.0.3
+info:
+  title: Kuotix API
+  version: 0.1.0
+  description: API de Kuotix (Fase 0 - esqueleto).
+servers:
+  - url: http://localhost:8080
+paths:
+  /up:
+    get:
+      summary: Health check
+      responses:
+        '200':
+          description: OK

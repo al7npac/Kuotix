@@ -1,0 +1,38 @@
+﻿# OS / IDE
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*.iml
+
+# Env / secrets
+.env
+.env.*
+!.env.example
+*.jks
+*.keystore
+keystore.properties
+local.properties
+
+# Android / Gradle
+android/.gradle/
+android/**/build/
+android/local.properties
+android/.idea/
+android/captures/
+android/.externalNativeBuild/
+android/.cxx/
+
+# Backend / PHP
+backend/vendor/
+backend/node_modules/
+backend/.phpunit.result.cache
+backend/storage/*.key
+backend/public/hot
+backend/public/storage
+
+# Docker
+*.log
+
+# Temp
+tmp/

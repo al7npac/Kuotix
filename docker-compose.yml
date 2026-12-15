@@ -1,0 +1,47 @@
+﻿name: Kuotix
+services:
+  app:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: kuotix-backend
+    working_dir: /var/www/html
+    volumes:
+      - ./backend:/var/www/html
+      - backend_vendor:/var/www/html/vendor
+    environment:
+      APP_ENV: local
+      APP_DEBUG: "true"
+      DB_CONNECTION: pgsql
+      DB_HOST: db
+      DB_PORT: 5432
+      DB_DATABASE: kuotix
+      DB_USERNAME: kuotix
+      DB_PASSWORD: secret
+    depends_on:
+      db:
+        condition: service_healthy
+    ports:
+      - "8080:8000"
+    command: sh -c "composer install --no-interaction --prefer-dist && php artisan key:generate --force --no-interaction && php artisan migrate --force --no-interaction && php artisan serve --host=0.0.0.0 --port=8000"
+
+  db:
+    image: postgres:16-alpine
+    container_name: kuotix-db
+    environment:
+      POSTGRES_DB: kuotix
+      POSTGRES_USER: kuotix
+      POSTGRES_PASSWORD: secret
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kuotix -d kuotix"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
+volumes:
+  pgdata:
+  backend_vendor:

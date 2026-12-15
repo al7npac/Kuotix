@@ -1,0 +1,35 @@
+﻿name: Android Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+jobs:
+  build-release:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: android
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+
+      - name: Setup Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Build release APK (github flavor)
+        run: ./gradlew :app:assembleGithubRelease
+
+      - name: Upload APK artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: kuotix-github-release-apk
+          path: android/app/build/outputs/apk/github/release/*.apk
+
+      # Fase 6: firmar APK, generar SHA-256, adjuntar a release y notificar backend (webhook firmado).
