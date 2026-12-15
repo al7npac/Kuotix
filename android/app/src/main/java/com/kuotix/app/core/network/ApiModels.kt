@@ -86,6 +86,17 @@ data class BlockDeviceRequest(val reason: String? = null)
 data class AdminDeviceResponse(val device: DeviceDto)
 
 @Serializable
+data class AppVersionDto(
+    @SerialName("latest_version_name") val latestVersionName: String,
+    @SerialName("latest_version_code") val latestVersionCode: Int,
+    @SerialName("min_version_code") val minVersionCode: Int,
+    @SerialName("release_url") val releaseUrl: String? = null,
+    @SerialName("apk_url") val apkUrl: String? = null,
+    @SerialName("apk_sha256") val apkSha256: String? = null,
+    val notes: String? = null
+)
+
+@Serializable
 data class AuthResponse(
     val token: String? = null,
     val user: UserDto? = null,

@@ -1,5 +1,6 @@
 package com.kuotix.app.navigation
 
+import com.kuotix.app.BuildConfig
 import androidx.compose.foundation.layout.padding
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
@@ -146,6 +147,7 @@ fun AppNavigation(authRepository: AuthRepository) {
                     userName = authRepository.getUserName(),
                     userEmail = authRepository.getUserEmail(),
                     role = authRepository.getRole(),
+                    versionLabel = "${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})",
                     onOpenAdmin = if (authRepository.getRole() == "owner") {
                         { navController.navigate(Dest.Admin.route) { launchSingleTop = true } }
                     } else null,

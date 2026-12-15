@@ -21,6 +21,7 @@ fun SettingsScreen(
     userName: String?,
     userEmail: String?,
     role: String?,
+    versionLabel: String,
     onLogout: () -> Unit,
     onOpenAdmin: (() -> Unit)? = null
 ) {
@@ -44,8 +45,9 @@ fun SettingsScreen(
         Card(Modifier.fillMaxWidth()) {
             Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text("App", style = MaterialTheme.typography.titleMedium)
+                Text("Versión instalada: $versionLabel")
                 Text("Moneda base: USD (configurable en fases siguientes)")
-                Text("Notificaciones y seguridad: próximas fases")
+                Text("Notificaciones y seguridad activas")
             }
         }
 

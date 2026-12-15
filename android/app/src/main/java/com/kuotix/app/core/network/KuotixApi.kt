@@ -1,11 +1,15 @@
 package com.kuotix.app.core.network
 
+import okhttp3.ResponseBody
 import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
+import retrofit2.http.Headers
 import retrofit2.http.POST
 import retrofit2.http.Path
 import retrofit2.http.Query
+import retrofit2.http.Streaming
+import retrofit2.http.Url
 
 interface KuotixApi {
     @POST("auth/register")
@@ -62,4 +66,12 @@ interface KuotixApi {
 
     @POST("admin/devices/{uuid}/unblock")
     suspend fun unblockDevice(@Path("uuid") uuid: String): Response<AdminDeviceResponse>
+
+    @GET("app/version")
+    suspend fun getAppVersion(): Response<AppVersionDto>
+
+    @Streaming
+    @GET
+    @Headers("X-Kuotix-No-Auth: true")
+    suspend fun downloadApk(@Url url: String): Response<ResponseBody>
 }

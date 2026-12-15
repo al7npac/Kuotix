@@ -9,6 +9,13 @@ class AuthInterceptor @Inject constructor(
     private val sessionStore: SessionStore
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
+        if (chain.request().header("X-Kuotix-No-Auth") == "true") {
+            val publicRequest = chain.request().newBuilder()
+                .removeHeader("X-Kuotix-No-Auth")
+                .build()
+            return chain.proceed(publicRequest)
+        }
+
         val token = sessionStore.getToken()
         val builder = chain.request().newBuilder()
             .addHeader("Accept", "application/json")

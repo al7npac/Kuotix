@@ -1,0 +1,214 @@
+package com.kuotix.app.core.update
+
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageInstaller
+import android.net.Uri
+import android.provider.Settings
+import com.kuotix.app.BuildConfig
+import com.kuotix.app.core.network.AppVersionDto
+import com.kuotix.app.core.network.KuotixApi
+import com.kuotix.app.core.network.apiErrorMessage
+import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import java.io.File
+import java.io.FileOutputStream
+import java.security.MessageDigest
+import javax.inject.Inject
+import javax.inject.Singleton
+
+sealed interface UpdateUiState {
+    data object Idle : UpdateUiState
+    data object Checking : UpdateUiState
+    data class Available(val info: AppVersionDto, val mandatory: Boolean) : UpdateUiState
+    data class Downloading(val progress: Int) : UpdateUiState
+    data class InstallPermissionNeeded(val mandatory: Boolean) : UpdateUiState
+    data class Error(val message: String) : UpdateUiState
+}
+
+@Singleton
+class UpdateManager @Inject constructor(
+    @ApplicationContext private val context: Context,
+    private val api: KuotixApi,
+    private val store: UpdateStore
+) {
+    private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
+    val state: StateFlow<UpdateUiState> = _state
+
+    private var pendingFile: File? = null
+    private var pendingMandatory: Boolean = false
+
+    private val installedCode: Int
+        get() = context.packageManager.getPackageInfo(context.packageName, 0).longVersionCode.toInt()
+
+    suspend fun checkIfNeeded(force: Boolean = false) {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
+        val now = System.currentTimeMillis()
+        if (!force && !UpdateRules.shouldCheck(now, store.lastCheckAt(), store.snoozeUntil())) return
+
+        store.setLastCheckAt(now)
+        _state.value = UpdateUiState.Checking
+
+        try {
+            val response = api.getAppVersion()
+            val info = response.body()
+            if (!response.isSuccessful || info == null) {
+                _state.value = UpdateUiState.Error(response.apiErrorMessage("No se pudo verificar la versión."))
+                return
+            }
+
+            if (UpdateRules.isUpdateAvailable(info.latestVersionCode, info.minVersionCode, installedCode)) {
+                _state.value = UpdateUiState.Available(
+                    info = info,
+                    mandatory = UpdateRules.isMandatory(info.minVersionCode, installedCode)
+                )
+            } else {
+                _state.value = UpdateUiState.Idle
+            }
+        } catch (_: Exception) {
+            _state.value = UpdateUiState.Error("Sin conexión. No se pudo verificar la versión.")
+        }
+    }
+
+    suspend fun snooze() {
+        store.setSnoozeUntil(System.currentTimeMillis() + UpdateRules.SNOOZE_MS)
+        _state.value = UpdateUiState.Idle
+    }
+
+    suspend fun dismiss() {
+        _state.value = UpdateUiState.Idle
+    }
+
+    suspend fun retryCheck() {
+        checkIfNeeded(force = true)
+    }
+
+    suspend fun downloadAndInstall() {
+        val available = _state.value as? UpdateUiState.Available ?: return
+        val url = available.info.apkUrl
+        val expectedSha = available.info.apkSha256
+
+        if (url.isNullOrBlank() || expectedSha.isNullOrBlank()) {
+            _state.value = UpdateUiState.Error("La release no incluye un APK o su SHA-256.")
+            return
+        }
+
+        pendingMandatory = available.mandatory
+        _state.value = UpdateUiState.Downloading(0)
+        val file = File(context.cacheDir, "kuotix-update.apk")
+        if (file.exists()) file.delete()
+
+        try {
+            val response = api.downloadApk(url)
+            val body = response.body()
+            if (!response.isSuccessful || body == null) {
+                _state.value = UpdateUiState.Error(response.apiErrorMessage("No se pudo descargar el APK."))
+                return
+            }
+
+            val total = body.contentLength().coerceAtLeast(0L)
+            val digest = MessageDigest.getInstance("SHA-256")
+            var downloaded = 0L
+            var lastProgress = -1
+
+            body.byteStream().use { input ->
+                FileOutputStream(file).use { output ->
+                    val buffer = ByteArray(64 * 1024)
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read <= 0) break
+                        output.write(buffer, 0, read)
+                        digest.update(buffer, 0, read)
+                        downloaded += read
+                        if (total > 0L) {
+                            val progress = ((downloaded * 100) / total).toInt().coerceIn(0, 100)
+                            if (progress != lastProgress) {
+                                lastProgress = progress
+                                _state.value = UpdateUiState.Downloading(progress)
+                            }
+                        }
+                    }
+                    output.flush()
+                }
+            }
+
+            val actualSha = digest.digest().joinToString("") { "%02x".format(it) }
+            if (!actualSha.equals(expectedSha.trim(), ignoreCase = true)) {
+                file.delete()
+                _state.value = UpdateUiState.Error("La verificación SHA-256 falló. No se instaló el APK.")
+                return
+            }
+
+            pendingFile = file
+            if (!canInstallPackages()) {
+                _state.value = UpdateUiState.InstallPermissionNeeded(pendingMandatory)
+                return
+            }
+            install(file)
+        } catch (_: SecurityException) {
+            _state.value = UpdateUiState.Error("No se pudo verificar el APK descargado.")
+        } catch (_: Exception) {
+            _state.value = UpdateUiState.Error("Error al descargar o instalar la actualización.")
+        }
+    }
+
+    fun installPermissionIntent(): Intent = Intent(
+        Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
+        Uri.parse("package:${context.packageName}")
+    ).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+
+    suspend fun resumePendingInstall() {
+        if (!BuildConfig.ENABLE_SELF_UPDATE) return
+        val file = pendingFile ?: return
+        if (!file.exists()) {
+            pendingFile = null
+            _state.value = UpdateUiState.Idle
+            return
+        }
+        if (canInstallPackages()) {
+            install(file)
+        } else {
+            _state.value = UpdateUiState.InstallPermissionNeeded(pendingMandatory)
+        }
+    }
+
+    private fun canInstallPackages(): Boolean {
+        return context.packageManager.canRequestPackageInstalls()
+    }
+
+    private fun install(file: File) {
+        val installer = context.packageManager.packageInstaller
+        val params = PackageInstaller.SessionParams(PackageInstaller.SessionParams.MODE_FULL_INSTALL)
+        params.setSize(file.length())
+        val sessionId = installer.createSession(params)
+        val session = installer.openSession(sessionId)
+        var committed = false
+
+        try {
+            val output = session.openWrite("base.apk", 0, file.length())
+            file.inputStream().use { it.copyTo(output) }
+            session.fsync(output)
+            output.close()
+
+            val intent = Intent("${context.packageName}.INSTALL_COMPLETE").setPackage(context.packageName)
+            val pendingIntent = PendingIntent.getBroadcast(
+                context,
+                0,
+                intent,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            session.commit(pendingIntent.intentSender)
+            committed = true
+            pendingFile = null
+            file.delete()
+            _state.value = UpdateUiState.Idle
+        } catch (_: Exception) {
+            _state.value = UpdateUiState.Error("No se pudo iniciar la instalación.")
+        } finally {
+            if (!committed) runCatching { session.abandon() }
+            runCatching { session.close() }
+        }
+    }
+}
