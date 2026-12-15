@@ -65,7 +65,7 @@ jobs:
       - name: Build signed release APK (github flavor)
         shell: bash
         working-directory: android
-        run: ./gradlew :app:assembleGithubRelease -PreleaseVersion="$VERSION"
+        run: bash ./gradlew :app:assembleGithubRelease -PreleaseVersion="$VERSION"
 
       - name: Prepare release assets
         shell: bash
