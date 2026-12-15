@@ -1,0 +1,30 @@
+<?php
+
+use App\Http\Controllers\Api\Admin\DeviceAdminController;
+use App\Http\Controllers\Api\AppVersionController;
+use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DeviceController;
+use App\Http\Controllers\Api\RateController;
+use Illuminate\Support\Facades\Route;
+
+Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:login');
+Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+Route::middleware(['auth:sanctum', 'device.active', 'throttle:api'])->group(function () {
+    Route::post('/auth/logout', [AuthController::class, 'logout']);
+
+    Route::get('/rates', [RateController::class, 'index']);
+
+    Route::post('/devices/register', [DeviceController::class, 'register']);
+    Route::post('/devices/heartbeat', [DeviceController::class, 'heartbeat']);
+
+    Route::get('/app/version', [AppVersionController::class, 'show']);
+
+    Route::middleware('role.owner')->prefix('admin')->group(function () {
+        Route::get('/devices', [DeviceAdminController::class, 'index']);
+        Route::get('/stats', [DeviceAdminController::class, 'stats']);
+        Route::post('/devices/{device}/approve', [DeviceAdminController::class, 'approve']);
+        Route::post('/devices/{device}/block', [DeviceAdminController::class, 'block']);
+        Route::post('/devices/{device}/unblock', [DeviceAdminController::class, 'unblock']);
+    });
+});
