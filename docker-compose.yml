@@ -18,6 +18,10 @@ services:
       DB_DATABASE: kuotix
       DB_USERNAME: kuotix
       DB_PASSWORD: secret
+      OWNER_SEED_DEVICE_UUID: ${OWNER_SEED_DEVICE_UUID:-}
+      OWNER_SEED_DEVICE_NAME: ${OWNER_SEED_DEVICE_NAME:-Owner Test Device}
+      OWNER_SEED_DEVICE_MODEL: ${OWNER_SEED_DEVICE_MODEL:-Test Device}
+      OWNER_SEED_DEVICE_ANDROID: ${OWNER_SEED_DEVICE_ANDROID:-16}
     depends_on:
       db:
         condition: service_healthy

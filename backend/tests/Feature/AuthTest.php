@@ -66,3 +66,20 @@ it('logs in active device and logs out revoking token', function () {
     $logout->assertOk()->assertJsonPath('message', 'Logged out.');
     $this->assertDatabaseCount('personal_access_tokens', 0);
 });
+
+it('logs in with mixed-case email', function () {
+    $user = User::factory()->create(['role' => 'user', 'email' => 'case@example.com']);
+    $device = Device::create([
+        'user_id' => $user->id,
+        'device_uuid' => '55555555-5555-5555-5555-555555555555',
+        'status' => Device::STATUS_ACTIVE,
+        'first_seen_at' => now(),
+        'last_seen_at' => now(),
+    ]);
+
+    $this->postJson('/api/auth/login', [
+        'email' => 'CASE@EXAMPLE.COM',
+        'password' => 'password',
+        'device_uuid' => $device->device_uuid,
+    ])->assertOk()->assertJsonPath('user.email', 'case@example.com');
+});
