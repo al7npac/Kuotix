@@ -4,6 +4,14 @@ on:
   release:
     types: [published]
   workflow_dispatch:
+    inputs:
+      tag:
+        description: 'Release tag, for example v1.5.0'
+        required: true
+        type: string
+
+permissions:
+  contents: write
 
 jobs:
   build-release:
@@ -11,6 +19,8 @@ jobs:
     defaults:
       run:
         working-directory: android
+    env:
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v4
 
@@ -23,13 +33,81 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
 
-      - name: Build release APK (github flavor)
-        run: ./gradlew :app:assembleGithubRelease
+      - name: Resolve version
+        shell: bash
+        run: |
+          VERSION="${TAG#v}"
+          IFS='.' read -r MAJOR MINOR PATCH <<< "$VERSION"
+          MAJOR="${MAJOR:-0}"
+          MINOR="${MINOR:-0}"
+          PATCH="${PATCH:-0}"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+          echo "VERSION_CODE=$((MAJOR * 10000 + MINOR * 100 + PATCH))" >> "$GITHUB_ENV"
 
-      - name: Upload APK artifact
-        uses: actions/upload-artifact@v4
-        with:
-          name: kuotix-github-release-apk
-          path: android/app/build/outputs/apk/github/release/*.apk
+      - name: Decode release keystore
+        shell: bash
+        working-directory: android
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          test -n "$ANDROID_KEYSTORE_BASE64"
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/kuotix-release.jks"
+          cat > keystore.properties <<EOF
+          storeFile=$RUNNER_TEMP/kuotix-release.jks
+          storePassword=$ANDROID_KEYSTORE_PASSWORD
+          keyAlias=$ANDROID_KEY_ALIAS
+          keyPassword=$ANDROID_KEY_PASSWORD
+          EOF
 
-      # Fase 6: firmar APK, generar SHA-256, adjuntar a release y notificar backend (webhook firmado).
+      - name: Build signed release APK (github flavor)
+        shell: bash
+        working-directory: android
+        run: ./gradlew :app:assembleGithubRelease -PreleaseVersion="$VERSION"
+
+      - name: Prepare release assets
+        shell: bash
+        working-directory: android
+        run: |
+          APK_SOURCE=$(find app/build/outputs/apk/github/release -name '*.apk' | head -n 1)
+          test -n "$APK_SOURCE"
+          cp "$APK_SOURCE" "$RUNNER_TEMP/app-release.apk"
+          sha256sum "$RUNNER_TEMP/app-release.apk" | awk '{print $1}' > "$RUNNER_TEMP/app-release.apk.sha256"
+
+      - name: Upload assets to GitHub release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release upload "$TAG" \
+            "$RUNNER_TEMP/app-release.apk" \
+            "$RUNNER_TEMP/app-release.apk.sha256" \
+            --repo "$GITHUB_REPOSITORY" --clobber
+
+      - name: Notify backend
+        shell: bash
+        env:
+          WEBHOOK_URL: ${{ vars.KUOTIX_RELEASE_WEBHOOK_URL }}
+          WEBHOOK_SECRET: ${{ secrets.KUOTIX_RELEASE_WEBHOOK_SECRET }}
+          RELEASE_NOTES: ${{ github.event.release.body }}
+          MIN_VERSION_CODE: ${{ vars.KUOTIX_MIN_VERSION_CODE }}
+        run: |
+          test -n "$WEBHOOK_URL"
+          test -n "$WEBHOOK_SECRET"
+          SHA256=$(tr -d '\r\n' < "$RUNNER_TEMP/app-release.apk.sha256")
+          PAYLOAD=$(jq -n \
+            --arg version_name "$VERSION" \
+            --argjson version_code "$VERSION_CODE" \
+            --argjson min_version_code "${MIN_VERSION_CODE:-$VERSION_CODE}" \
+            --arg release_url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
+            --arg apk_url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk" \
+            --arg apk_sha256 "$SHA256" \
+            --arg notes "${RELEASE_NOTES:-}" \
+            '{latest_version_name:$version_name, latest_version_code:$version_code, min_version_code:$min_version_code, release_url:$release_url, apk_url:$apk_url, apk_sha256:$apk_sha256, notes:$notes}')
+          SIGNATURE=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" -hex | awk '{print $NF}')
+          curl --fail --show-error --silent --request POST "$WEBHOOK_URL" \
+            --header 'Content-Type: application/json' \
+            --header "X-Kuotix-Signature: sha256=$SIGNATURE" \
+            --data-binary "$PAYLOAD"
