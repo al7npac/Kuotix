@@ -5,6 +5,9 @@ import android.content.SharedPreferences
 import androidx.security.crypto.EncryptedSharedPreferences
 import androidx.security.crypto.MasterKey
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import java.util.UUID
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -13,6 +16,9 @@ import javax.inject.Singleton
 class SessionStore @Inject constructor(
     @ApplicationContext context: Context
 ) {
+    private val _blocked = MutableStateFlow(false)
+    val blocked: StateFlow<Boolean> = _blocked.asStateFlow()
+
     private val prefs: SharedPreferences by lazy {
         val masterKey = MasterKey.Builder(context)
             .setKeyScheme(MasterKey.KeyScheme.AES256_GCM)
@@ -38,6 +44,29 @@ class SessionStore @Inject constructor(
         prefs.edit().putString(KEY_USER_NAME, name).putString(KEY_USER_EMAIL, email).apply()
     }
 
+    init {
+        _blocked.value = prefs.getBoolean(KEY_DEVICE_BLOCKED, false)
+    }
+
+    fun markBlocked() {
+        prefs.edit()
+            .remove(KEY_TOKEN)
+            .remove(KEY_ROLE)
+            .remove(KEY_USER_NAME)
+            .remove(KEY_USER_EMAIL)
+            .putString(KEY_DEVICE_STATUS, "blocked")
+            .putBoolean(KEY_DEVICE_BLOCKED, true)
+            .apply()
+        _blocked.value = true
+    }
+
+    fun acknowledgeBlocked() {
+        prefs.edit()
+            .remove(KEY_DEVICE_BLOCKED)
+            .apply()
+        _blocked.value = false
+    }
+
     fun getDeviceUuid(): String {
         val existing = prefs.getString(KEY_DEVICE_UUID, null)
         if (!existing.isNullOrBlank()) return existing
@@ -56,7 +85,9 @@ class SessionStore @Inject constructor(
             .remove(KEY_USER_NAME)
             .remove(KEY_USER_EMAIL)
             .remove(KEY_DEVICE_STATUS)
+            .remove(KEY_DEVICE_BLOCKED)
             .apply()
+        _blocked.value = false
     }
 
     companion object {
@@ -66,5 +97,6 @@ class SessionStore @Inject constructor(
         private const val KEY_USER_EMAIL = "user_email"
         private const val KEY_DEVICE_UUID = "device_uuid"
         private const val KEY_DEVICE_STATUS = "device_status"
+        private const val KEY_DEVICE_BLOCKED = "device_blocked"
     }
 }

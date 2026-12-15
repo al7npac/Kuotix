@@ -14,6 +14,7 @@ import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,6 +46,8 @@ import com.kuotix.app.feature.home.HomeViewModel
 import com.kuotix.app.feature.movements.MovementsScreen
 import com.kuotix.app.feature.movements.MovementsViewModel
 import com.kuotix.app.feature.settings.SettingsScreen
+import com.kuotix.app.feature.admin.AdminScreen
+import com.kuotix.app.feature.admin.AdminViewModel
 import kotlinx.coroutines.launch
 
 sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
@@ -52,19 +55,43 @@ sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
     data object Movements : Dest("movements", "Movimientos", Icons.Filled.ReceiptLong)
     data object Currencies : Dest("currencies", "Monedas", Icons.Filled.CurrencyExchange)
     data object Debts : Dest("debts", "Deudas", Icons.Filled.AccountBalanceWallet)
+    data object Admin : Dest("admin", "Dispositivos", Icons.Filled.Settings)
     data object Settings : Dest("settings", "Ajustes", Icons.Filled.Settings)
 }
 
-private val bottomItems = listOf(Dest.Home, Dest.Movements, Dest.Currencies, Dest.Debts, Dest.Settings)
+private fun bottomItemsFor(role: String?): List<Dest> = if (role == "owner") {
+    listOf(Dest.Home, Dest.Movements, Dest.Currencies, Dest.Debts, Dest.Admin, Dest.Settings)
+} else {
+    listOf(Dest.Home, Dest.Movements, Dest.Currencies, Dest.Debts, Dest.Settings)
+}
 
 @Composable
 fun AppNavigation(authRepository: AuthRepository) {
     var isLoggedIn by remember { mutableStateOf(authRepository.hasSession()) }
     val scope = rememberCoroutineScope()
+    val deviceBlocked by authRepository.blocked.collectAsState()
+
+    LaunchedEffect(deviceBlocked) {
+        if (deviceBlocked) isLoggedIn = false
+    }
+
+    if (deviceBlocked) {
+        val authVm: AuthViewModel = hiltViewModel()
+        AuthScreen(
+            viewModel = authVm,
+            onAuthenticated = { isLoggedIn = true },
+            onBlocked = { authRepository.acknowledgeBlocked() }
+        )
+        return
+    }
 
     if (!isLoggedIn) {
         val authVm: AuthViewModel = hiltViewModel()
-        AuthScreen(viewModel = authVm, onAuthenticated = { isLoggedIn = true })
+        AuthScreen(
+            viewModel = authVm,
+            onAuthenticated = { isLoggedIn = true },
+            onBlocked = { authRepository.acknowledgeBlocked() }
+        )
         return
     }
 
@@ -80,13 +107,14 @@ fun AppNavigation(authRepository: AuthRepository) {
     val navController = rememberNavController()
     val homeVm: HomeViewModel = hiltViewModel()
     val movementsVm: MovementsViewModel = hiltViewModel()
+    val items = bottomItemsFor(authRepository.getRole())
 
     Scaffold(
         bottomBar = {
             NavigationBar {
                 val navBackStackEntry by navController.currentBackStackEntryAsState()
                 val currentRoute = navBackStackEntry?.destination?.route
-                bottomItems.forEach { item ->
+                items.forEach { item ->
                     NavigationBarItem(
                         selected = currentRoute == item.route,
                         onClick = {
@@ -112,11 +140,15 @@ fun AppNavigation(authRepository: AuthRepository) {
             composable(Dest.Movements.route) { MovementsScreen(viewModel = movementsVm) }
             composable(Dest.Currencies.route) { CurrenciesScreen(viewModel = homeVm) }
             composable(Dest.Debts.route) { val debtsVm: DebtsViewModel = hiltViewModel(); DebtsScreen(viewModel = debtsVm) }
+            composable(Dest.Admin.route) { val adminVm: AdminViewModel = hiltViewModel(); AdminScreen(viewModel = adminVm) }
             composable(Dest.Settings.route) {
                 SettingsScreen(
                     userName = authRepository.getUserName(),
                     userEmail = authRepository.getUserEmail(),
                     role = authRepository.getRole(),
+                    onOpenAdmin = if (authRepository.getRole() == "owner") {
+                        { navController.navigate(Dest.Admin.route) { launchSingleTop = true } }
+                    } else null,
                     onLogout = {
                         scope.launch {
                             authRepository.logout()

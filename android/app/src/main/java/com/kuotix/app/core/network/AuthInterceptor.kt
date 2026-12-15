@@ -10,16 +10,17 @@ class AuthInterceptor @Inject constructor(
 ) : Interceptor {
     override fun intercept(chain: Interceptor.Chain): Response {
         val token = sessionStore.getToken()
-        val request = if (!token.isNullOrBlank()) {
-            chain.request().newBuilder()
-                .addHeader("Accept", "application/json")
-                .addHeader("Authorization", "Bearer $token")
-                .build()
-        } else {
-            chain.request().newBuilder()
-                .addHeader("Accept", "application/json")
-                .build()
+        val builder = chain.request().newBuilder()
+            .addHeader("Accept", "application/json")
+            .addHeader("X-Device-Uuid", sessionStore.getDeviceUuid())
+        if (!token.isNullOrBlank()) {
+            builder.addHeader("Authorization", "Bearer $token")
         }
-        return chain.proceed(request)
+        val request = builder.build()
+        val response = chain.proceed(request)
+        if (response.code == 403 && response.peekBody(16 * 1024).string().contains("device_blocked")) {
+            sessionStore.markBlocked()
+        }
+        return response
     }
 }

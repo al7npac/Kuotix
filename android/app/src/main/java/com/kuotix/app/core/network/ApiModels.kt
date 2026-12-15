@@ -53,14 +53,37 @@ data class UserDto(
 @Serializable
 data class DeviceDto(
     val id: Long? = null,
+    val uuid: String? = null,
     @SerialName("device_uuid") val deviceUuid: String? = null,
+    @SerialName("user_id") val userId: Long? = null,
     val name: String? = null,
     val model: String? = null,
     @SerialName("android_version") val androidVersion: String? = null,
     @SerialName("app_version") val appVersion: String? = null,
-    val status: String? = null,
-    @SerialName("last_seen_at") val lastSeenAt: String? = null
+    val status: String = "pending",
+    @SerialName("last_seen_at") val lastSeenAt: String? = null,
+    @SerialName("blocked_reason") val blockedReason: String? = null
 )
+
+@Serializable
+data class AdminUserDto(
+    val id: Long,
+    val name: String,
+    val email: String,
+    val role: String
+)
+
+@Serializable
+data class AdminUsersResponse(val users: List<AdminUserDto> = emptyList())
+
+@Serializable
+data class AdminDevicesResponse(val devices: List<DeviceDto> = emptyList())
+
+@Serializable
+data class BlockDeviceRequest(val reason: String? = null)
+
+@Serializable
+data class AdminDeviceResponse(val device: DeviceDto)
 
 @Serializable
 data class AuthResponse(

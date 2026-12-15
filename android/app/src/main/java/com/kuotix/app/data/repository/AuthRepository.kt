@@ -28,7 +28,11 @@ class AuthRepository @Inject constructor(
     private val sessionStore: SessionStore,
     private val json: Json
 ) {
-    fun hasSession(): Boolean = !sessionStore.getToken().isNullOrBlank() && sessionStore.getDeviceStatus() == "active"
+    val blocked = sessionStore.blocked
+
+    fun acknowledgeBlocked() = sessionStore.acknowledgeBlocked()
+
+    fun hasSession(): Boolean = !sessionStore.getToken().isNullOrBlank() && sessionStore.getDeviceStatus() == "active" && !sessionStore.blocked.value
     fun getRole(): String = sessionStore.getRole() ?: "user"
     fun getUserName(): String = sessionStore.getUserName() ?: ""
     fun getUserEmail(): String = sessionStore.getUserEmail() ?: ""
@@ -95,7 +99,7 @@ class AuthRepository @Inject constructor(
             "validation_error" -> parseFieldErrors(errorRaw) ?: err?.message ?: "Datos inválidos."
             else -> err?.message ?: body?.message ?: "Error de autenticación ($httpCode)."
         }
-        if (code == "device_blocked") sessionStore.clearSession()
+        if (code == "device_blocked") sessionStore.markBlocked()
         if (code == "device_pending") sessionStore.setDeviceStatus("pending")
         return AuthResult(
             success = false,

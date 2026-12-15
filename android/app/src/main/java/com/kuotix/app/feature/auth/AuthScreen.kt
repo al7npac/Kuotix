@@ -27,9 +27,15 @@ import androidx.compose.ui.unit.dp
 @Composable
 fun AuthScreen(
     viewModel: AuthViewModel,
-    onAuthenticated: () -> Unit
+    onAuthenticated: () -> Unit,
+    onBlocked: () -> Unit = {}
 ) {
     val state by viewModel.uiState.collectAsState()
+
+    if (state.blocked) {
+        BlockedScreen(onContinue = onBlocked)
+        return
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.background) {
         Column(
@@ -81,6 +87,10 @@ fun AuthScreen(
                 Spacer(Modifier.height(12.dp))
                 Text(state.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodyMedium)
             }
+            if (state.blocked) {
+                Spacer(Modifier.height(8.dp))
+                Text("Este dispositivo fue bloqueado. Contacta al dueño.", color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
+            }
             if (state.pendingApproval) {
                 Spacer(Modifier.height(8.dp))
                 Text(
@@ -101,6 +111,26 @@ fun AuthScreen(
             TextButton(onClick = viewModel::toggleMode) {
                 Text(if (state.isLoginMode) "¿No tienes cuenta? Regístrate" else "¿Ya tienes cuenta? Inicia sesión")
             }
+        }
+    }
+}
+@Composable
+private fun BlockedScreen(onContinue: () -> Unit) {
+    Surface(modifier = Modifier.fillMaxSize(), color = MaterialTheme.colorScheme.errorContainer) {
+        Column(
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.Center,
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text("Dispositivo bloqueado", style = MaterialTheme.typography.headlineMedium, color = MaterialTheme.colorScheme.onErrorContainer)
+            Spacer(Modifier.height(12.dp))
+            Text(
+                "Este dispositivo fue bloqueado por el dueño. No puedes iniciar sesión aquí. Tus datos locales no se borraron.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = MaterialTheme.colorScheme.onErrorContainer
+            )
+            Spacer(Modifier.height(20.dp))
+            Button(onClick = onContinue) { Text("Entendido") }
         }
     }
 }

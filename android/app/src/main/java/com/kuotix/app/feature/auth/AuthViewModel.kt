@@ -17,7 +17,8 @@ data class AuthUiState(
     val password: String = "",
     val loading: Boolean = false,
     val error: String? = null,
-    val pendingApproval: Boolean = false
+    val pendingApproval: Boolean = false,
+    val blocked: Boolean = false
 )
 
 @HiltViewModel
@@ -30,7 +31,7 @@ class AuthViewModel @Inject constructor(
     fun onNameChange(v: String) { _uiState.value = _uiState.value.copy(name = v, error = null) }
     fun onEmailChange(v: String) { _uiState.value = _uiState.value.copy(email = v, error = null) }
     fun onPasswordChange(v: String) { _uiState.value = _uiState.value.copy(password = v, error = null) }
-    fun toggleMode() { _uiState.value = _uiState.value.copy(isLoginMode = !_uiState.value.isLoginMode, error = null, pendingApproval = false) }
+    fun toggleMode() { _uiState.value = _uiState.value.copy(isLoginMode = !_uiState.value.isLoginMode, error = null, pendingApproval = false, blocked = false) }
 
     fun submit(onSuccess: () -> Unit) {
         val s = _uiState.value
@@ -40,7 +41,7 @@ class AuthViewModel @Inject constructor(
             return
         }
         viewModelScope.launch {
-            _uiState.value = _uiState.value.copy(loading = true, error = null, pendingApproval = false)
+            _uiState.value = _uiState.value.copy(loading = true, error = null, pendingApproval = false, blocked = false)
             val result = if (s.isLoginMode) {
                 authRepository.login(s.email, s.password)
             } else {
@@ -53,7 +54,8 @@ class AuthViewModel @Inject constructor(
                 _uiState.value = _uiState.value.copy(
                     loading = false,
                     error = result.message,
-                    pendingApproval = result.pendingApproval
+                    pendingApproval = result.pendingApproval,
+                    blocked = result.blocked
                 )
             }
         }

@@ -47,4 +47,19 @@ interface KuotixApi {
         @Path("installmentUuid") installmentUuid: String,
         @Body request: PayInstallmentRequest = PayInstallmentRequest()
     ): Response<PayInstallmentResponse>
+
+    @GET("admin/users")
+    suspend fun getAdminUsers(): Response<AdminUsersResponse>
+
+    @GET("admin/users/{id}/devices")
+    suspend fun getAdminUserDevices(@Path("id") userId: Long): Response<AdminDevicesResponse>
+
+    @POST("admin/devices/{uuid}/approve")
+    suspend fun approveDevice(@Path("uuid") uuid: String): Response<AdminDeviceResponse>
+
+    @POST("admin/devices/{uuid}/block")
+    suspend fun blockDevice(@Path("uuid") uuid: String, @Body request: BlockDeviceRequest = BlockDeviceRequest()): Response<AdminDeviceResponse>
+
+    @POST("admin/devices/{uuid}/unblock")
+    suspend fun unblockDevice(@Path("uuid") uuid: String): Response<AdminDeviceResponse>
 }

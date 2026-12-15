@@ -6,6 +6,7 @@ import com.kuotix.app.core.database.CategoryEntity
 import com.kuotix.app.core.database.TransactionDao
 import com.kuotix.app.core.database.TransactionEntity
 import com.kuotix.app.core.network.KuotixApi
+import com.kuotix.app.core.network.apiErrorMessage
 import com.kuotix.app.core.network.SyncCategoryDto
 import com.kuotix.app.core.network.SyncPushRequest
 import com.kuotix.app.core.network.SyncTransactionDto
