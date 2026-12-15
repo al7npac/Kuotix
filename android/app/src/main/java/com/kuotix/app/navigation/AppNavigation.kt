@@ -1,0 +1,106 @@
+package com.kuotix.app.navigation
+
+import androidx.compose.foundation.layout.padding
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.CurrencyExchange
+import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.Settings
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import com.kuotix.app.data.repository.AuthRepository
+import com.kuotix.app.feature.auth.AuthScreen
+import com.kuotix.app.feature.auth.AuthViewModel
+import com.kuotix.app.feature.currencies.CurrenciesScreen
+import com.kuotix.app.feature.debts.DebtsPlaceholderScreen
+import com.kuotix.app.feature.home.HomeScreen
+import com.kuotix.app.feature.home.HomeViewModel
+import com.kuotix.app.feature.settings.SettingsScreen
+import kotlinx.coroutines.launch
+
+sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
+    data object Home : Dest("home", "Inicio", Icons.Filled.Home)
+    data object Currencies : Dest("currencies", "Monedas", Icons.Filled.CurrencyExchange)
+    data object Debts : Dest("debts", "Deudas", Icons.Filled.AccountBalanceWallet)
+    data object Settings : Dest("settings", "Ajustes", Icons.Filled.Settings)
+}
+
+private val bottomItems = listOf(Dest.Home, Dest.Currencies, Dest.Debts, Dest.Settings)
+
+@Composable
+fun AppNavigation(authRepository: AuthRepository) {
+    var isLoggedIn by remember { mutableStateOf(authRepository.hasSession()) }
+    val scope = rememberCoroutineScope()
+
+    if (!isLoggedIn) {
+        val authVm: AuthViewModel = hiltViewModel()
+        AuthScreen(viewModel = authVm, onAuthenticated = { isLoggedIn = true })
+        return
+    }
+
+    val navController = rememberNavController()
+    val homeVm: HomeViewModel = hiltViewModel()
+
+    Scaffold(
+        bottomBar = {
+            NavigationBar {
+                val navBackStackEntry by navController.currentBackStackEntryAsState()
+                val currentRoute = navBackStackEntry?.destination?.route
+                bottomItems.forEach { item ->
+                    NavigationBarItem(
+                        selected = currentRoute == item.route,
+                        onClick = {
+                            navController.navigate(item.route) {
+                                popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                                launchSingleTop = true
+                                restoreState = true
+                            }
+                        },
+                        icon = { Icon(item.icon, contentDescription = item.label) },
+                        label = { Text(item.label) }
+                    )
+                }
+            }
+        }
+    ) { innerPadding ->
+        NavHost(
+            navController = navController,
+            startDestination = Dest.Home.route,
+            modifier = Modifier.padding(innerPadding)
+        ) {
+            composable(Dest.Home.route) { HomeScreen(viewModel = homeVm) }
+            composable(Dest.Currencies.route) { CurrenciesScreen(viewModel = homeVm) }
+            composable(Dest.Debts.route) { DebtsPlaceholderScreen() }
+            composable(Dest.Settings.route) {
+                SettingsScreen(
+                    userName = authRepository.getUserName(),
+                    userEmail = authRepository.getUserEmail(),
+                    role = authRepository.getRole(),
+                    onLogout = {
+                        scope.launch {
+                            authRepository.logout()
+                            isLoggedIn = false
+                        }
+                    }
+                )
+            }
+        }
+    }
+}
