@@ -54,6 +54,8 @@ return [
 
     'url' => env('APP_URL', 'http://localhost'),
 
+    'release_webhook_secret' => env('APP_RELEASE_WEBHOOK_SECRET'),
+
     /*
     |--------------------------------------------------------------------------
     | Application Timezone

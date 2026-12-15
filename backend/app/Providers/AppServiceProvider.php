@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\PersonalAccessToken;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Foundation\Console\ServeCommand;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
@@ -18,6 +19,16 @@ class AppServiceProvider extends ServiceProvider
 
     public function boot(): void
     {
+        foreach ([
+            'APP_RELEASE_WEBHOOK_SECRET',
+            'GITHUB_RELEASES_TOKEN',
+            'GITHUB_RELEASES_REPO',
+        ] as $variable) {
+            if (! in_array($variable, ServeCommand::$passthroughVariables, true)) {
+                ServeCommand::$passthroughVariables[] = $variable;
+            }
+        }
+
         Sanctum::usePersonalAccessTokenModel(PersonalAccessToken::class);
 
         RateLimiter::for('login', function (Request $request) {

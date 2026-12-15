@@ -35,4 +35,9 @@ return [
         ],
     ],
 
+    'github' => [
+        'token' => env('GITHUB_RELEASES_TOKEN'),
+        'repo' => env('GITHUB_RELEASES_REPO', 'al7npac/Kuotix'),
+    ],
+
 ];

@@ -4,13 +4,16 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Controller;
 use App\Models\AppConfig;
+use App\Services\GitHubReleaseService;
 use Illuminate\Http\JsonResponse;
 
 class AppVersionController extends Controller
 {
+    public function __construct(private readonly GitHubReleaseService $releases) {}
+
     public function show(): JsonResponse
     {
-        $config = AppConfig::current();
+        $config = $this->releases->refresh(AppConfig::current());
 
         return response()->json([
             'latest_version_name' => $config->latest_version_name,

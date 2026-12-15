@@ -6,11 +6,15 @@ use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DebtController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\RateController;
+use App\Http\Controllers\Api\ReleaseWebhookController;
 use App\Http\Controllers\Api\SyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:login');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
+
+Route::get('/app/version', [AppVersionController::class, 'show'])->middleware('throttle:api');
+Route::post('/webhooks/release', [ReleaseWebhookController::class, 'store'])->middleware('throttle:api');
 
 Route::middleware(['device.header', 'auth:sanctum', 'device.active', 'throttle:api'])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
@@ -19,8 +23,6 @@ Route::middleware(['device.header', 'auth:sanctum', 'device.active', 'throttle:a
 
     Route::post('/devices/register', [DeviceController::class, 'register']);
     Route::post('/devices/heartbeat', [DeviceController::class, 'heartbeat']);
-
-    Route::get('/app/version', [AppVersionController::class, 'show']);
 
     Route::post('/sync/push', [SyncController::class, 'push']);
     Route::get('/sync/pull', [SyncController::class, 'pull']);
