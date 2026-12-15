@@ -2,10 +2,13 @@ package com.kuotix.app.feature.debts
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import android.content.Context
+import com.kuotix.app.core.notifications.DebtReminderScheduler
 import com.kuotix.app.core.network.CreateDebtRequest
 import com.kuotix.app.core.network.DebtDto
 import com.kuotix.app.data.repository.DebtsRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -22,7 +25,8 @@ data class DebtsUiState(
 
 @HiltViewModel
 class DebtsViewModel @Inject constructor(
-    private val repo: DebtsRepository
+    private val repo: DebtsRepository,
+    @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DebtsUiState(loading = true))
     val uiState: StateFlow<DebtsUiState> = _uiState.asStateFlow()
@@ -33,9 +37,11 @@ class DebtsViewModel @Inject constructor(
         viewModelScope.launch {
             _uiState.value = _uiState.value.copy(loading = true, error = null)
             val result = repo.listDebts()
+            val debts = result.getOrElse { emptyList() }
+            if (debts.isNotEmpty()) DebtReminderScheduler.schedule(appContext, debts)
             _uiState.value = _uiState.value.copy(
                 loading = false,
-                debts = result.getOrElse { emptyList() },
+                debts = debts,
                 error = result.exceptionOrNull()?.message
             )
         }
