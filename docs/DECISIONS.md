@@ -1,44 +1,55 @@
-# Decisions (Kuotix)
+# Decisiones de proyecto (Kuotix)
 
-Registro de decisiones y supuestos. Si una decisión no estaba cubierta por el prompt, se eligió la opción más simple.
+Registro de decisiones y supuestos tomados durante la implementación. Se actualiza por fase.
 
-## Fase 0 - Base (2026-12-14)
-
-### Confirmadas por usuario
-- Raíz del monorepo: `C:\Users\Alan\Documents\Program FULL\Kuotix` (se mantiene `prompt/`).
+## Fase 0 (base)
+- Fecha: 2025-09-14 (fecha local del entorno de trabajo).
 - Nombre del proyecto/app: `Kuotix`.
-- Repo enlazado con GitHub Desktop (se inicializó `.git` local si faltaba).
-- Herramientas: usar lo instalado; backend local con Docker.
-- Versiones: últimas estables al momento de implementación (verificar compatibilidad).
-- Despliegue: solo local por ahora.
-- Dispositivos: primer dispositivo del owner `active`; los demás `pending` hasta aprobación; límite por defecto 3 por cuenta.
-- Moneda base inicial: `USD` (cambiable en Ajustes). Formato es-VE, 2 decimales.
-- Actualizaciones: planificado flavor `github`/`play` desde el inicio; auto-update se implementa en Fase 6.
-
-### Supuestos iniciales (del prompt)
-- La tasa de interés es anual por defecto y se puede cambiar por préstamo.
-- Los pagos son por cuota completa; pagos parciales quedan para una versión futura.
-- Los dispositivos nuevos de usuarios normales requieren aprobación del dueño.
-- La moneda base inicial es USD y se puede cambiar en Ajustes.
-
-### Decisiones técnicas Fase 0
-- Android `applicationId` / namespace: `com.kuotix.app` (nombre app: Kuotix).
-- Backend: Laravel en `backend/` con namespace estándar `App\`; URL local por Docker `http://localhost:8080`.
-- Versión inicial: `versionName=1.0.0`, `versionCode=10000` (`MAJOR*10000 + MINOR*100 + PATCH`).
-- Base de datos local: PostgreSQL 16 (Docker). Credenciales de desarrollo solo en `.env`/`.env.example`.
-- Owner seed ficticio: `owner@kuotix.local` (rol owner). Usuario seed: `user@kuotix.local`. Passwords de dev solo en `.env.example`.
-- Símbolos de moneda (UI): `US$` (USD), `€` (EUR), `Bs.` (VES/Bs) con formato numérico es-VE.
-- Keystore de release: se generará localmente fuera del repo; no se commitea. Secrets en GitHub Actions.
-- `gh` instalado pero puede no estar en PATH en algunas terminales; usar ruta completa si hace falta.
-- PHP/Composer no instalados en host; se usarán vía Docker para backend.
+- Estructura monorepo: `android/`, `backend/`, `docs/`, `.github/`, `prompt/` (el prompt fuente no se modifica).
+- Android:
+  - `applicationId`: `com.kuotix.app` (puede ajustarse antes de release público).
+  - Kotlin + Jetpack Compose + Material 3.
+  - `minSdk = 26`, `targetSdk/compileSdk = 35` (última estable disponible al momento).
+  - Flavors: `github` y `play` (difieren capacidad de auto-update; implementación en fase 6).
+  - Versión inicial: `1.0.0` (`versionCode = 10000`).
+- Backend:
+  - Laravel 12 (última estable) + PHP 8.4 (ajustado por compatibilidad de dependencias; contenedor Docker usa PHP 8.4).
+  - PostgreSQL 16 en Docker Compose.
+  - API base local: `http://localhost:8080` (contenedor `app` sirve en puerto 8000 interno).
+- Moneda/formato (supuestos iniciales):
+  - Moneda base por defecto: `USD`.
+  - Monedas soportadas iniciales: `USD`, `EUR`, `VES` (Bs).
+  - Tasas desde backend (fuente `ve.dolarapi.com`), campo a usar: `promedio`; fallback a última tasa guardada.
+  - Locale de formato: `es-VE`.
+  - Símbolos de visualización: `USD -> US$`, `EUR -> €`, `VES -> Bs.` (ajustable).
+- Dispositivos/seguridad (supuestos iniciales):
+  - Se usará UUID aleatorio generado en cliente y enviado al backend (sin IMEI/hardware IDs).
+  - Primer dispositivo del owner: `active`; resto: `pending` hasta aprobación.
+  - Límite por defecto de dispositivos por cuenta: `3`.
+  - El bloqueo revoca tokens/sesión y la API responde `403` con `device_blocked` (implementación en fases 1/5).
+- Seed inicial (local/dev):
+  - Owner: `owner@kuotix.local` / `Password123!`
+  - Usuario: `user@kuotix.local` / `Password123!`
+  - Datos ficticios únicamente.
+- CI/Release:
+  - Workflows base creados (`ci-android`, `ci-backend`, `android-release`) con estructura inicial; se completarán en fases siguientes.
+- Docker:
+  - Se usa volumen nombrado para `backend/vendor` para evitar borrado del vendor del contenedor por bind mount en Windows.
 
 ### Pendientes / por confirmar
 - URL remota GitHub (owner/repo) para workflows de release/webhook.
 - Confirmación final de `applicationId` y símbolos de moneda.
 - Definición exacta de comportamiento de mora (cargo único al pasar a `late`) se detallará en Fase 4.
 
+## Fase 3
+- Sync offline-first implementado para categorías/movimientos con `updated_at` + soft delete; resolución por última marca de tiempo.
+- `rate_used` en movimientos: USD usa tasa Bs/USD guardada cuando existe; VES usa `1.0`; si no hay tasa disponible se guarda `1.0` (mejorar con validación UX en fases siguientes).
+
 ## Fase 4 (en progreso)
 - Pagos de deudas: solo pago por cuota completa en esta fase (parciales quedan para futuro), como indica el prompt.
-- Mora: se marca late al detectar vencimiento y se aplica el porcentaje de mora una sola vez por cuota (al detectarla vencida).
-- Cálculo de cuota fija: se usa amortización tipo francés; para coincidir con el ejemplo obligatorio (2200 USD, 18% anual, 12 meses => 201,69 USD) se redondea la cuota base a 2 decimales con FLOOR y se ajusta la última cuota para cerrar saldo en 0,00.
-- Base de tasa soportada por préstamo: nnual y monthly (por defecto anual). Periodicidad: mensual/quincenal/semanal.
+- Mora: se marca `late` al detectar vencimiento y se aplica el porcentaje de mora una sola vez por cuota (al detectarla vencida).
+- Cálculo de cuota fija: amortización tipo francés; para coincidir con el ejemplo obligatorio (2200 USD, 18% anual, 12 meses => 201,69 USD) se redondea la cuota base a 2 decimales con FLOOR y se ajusta la última cuota para cerrar saldo en 0,00.
+- Base de tasa soportada por préstamo: `annual` y `monthly` (por defecto anual). Periodicidad: mensual/quincenal/semanal.
+- Pago en otra moneda: se registra `amount/currency/rate_used`; backend convierte a moneda de la deuda usando tasa cacheada (Bs por USD/EUR, VES=1) y rechaza pagos parciales. La app precarga tasa sugerida editable.
+- Recordatorios locales: WorkManager programa avisos 3 días antes y el día del vencimiento (09:00 local) para cuotas no pagadas; requiere permiso de notificaciones en Android 13+.
+- Deudas en Android: implementación actual online-first (API directa). Queda pendiente integrar cola/sync offline para deudas en una iteración posterior de la fase.
