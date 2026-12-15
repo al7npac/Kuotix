@@ -46,6 +46,27 @@ class DatabaseSeeder extends Seeder
             ]
         );
 
+        $extraOwnerDeviceUuid = env('OWNER_SEED_DEVICE_UUID');
+        if (is_string($extraOwnerDeviceUuid) && $extraOwnerDeviceUuid !== '') {
+            Device::query()->updateOrCreate(
+                [
+                    'user_id' => $owner->id,
+                    'device_uuid' => $extraOwnerDeviceUuid,
+                ],
+                [
+                    'name' => env('OWNER_SEED_DEVICE_NAME', 'Owner Test Device'),
+                    'model' => env('OWNER_SEED_DEVICE_MODEL', 'Test Device'),
+                    'android_version' => env('OWNER_SEED_DEVICE_ANDROID', '16'),
+                    'app_version' => '1.0.0',
+                    'status' => Device::STATUS_ACTIVE,
+                    'first_seen_at' => now(),
+                    'last_seen_at' => now(),
+                    'blocked_at' => null,
+                    'blocked_reason' => null,
+                ]
+            );
+        }
+
         AppConfig::query()->firstOrCreate([], [
             'latest_version_name' => '1.0.0',
             'latest_version_code' => 10000,

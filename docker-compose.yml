@@ -1,4 +1,4 @@
-﻿name: Kuotix
+name: Kuotix
 services:
   app:
     build:
@@ -23,7 +23,7 @@ services:
         condition: service_healthy
     ports:
       - "8080:8000"
-    command: sh -c "composer install --no-interaction --prefer-dist && php artisan key:generate --force --no-interaction && php artisan migrate --force --no-interaction && php artisan serve --host=0.0.0.0 --port=8000"
+    command: sh -c "composer install --no-interaction --prefer-dist && php artisan key:generate --force --no-interaction && php artisan migrate --force --no-interaction && php artisan db:seed --force --no-interaction && php artisan serve --host=0.0.0.0 --port=8000"
 
   db:
     image: postgres:16-alpine

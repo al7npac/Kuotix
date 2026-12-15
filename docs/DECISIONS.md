@@ -35,6 +35,8 @@ Registro de decisiones y supuestos tomados durante la implementación. Se actual
   - Workflows base creados (`ci-android`, `ci-backend`, `android-release`) con estructura inicial; se completarán en fases siguientes.
 - Docker:
   - Se usa volumen nombrado para `backend/vendor` para evitar borrado del vendor del contenedor por bind mount en Windows.
+  - `docker compose up` ejecuta `migrate --force` y `db:seed --force` en cada arranque para evitar DB local vacía (credenciales seed se restauran).
+  - Seeder soporta `OWNER_SEED_DEVICE_UUID` (+ nombre/modelo/android opcionales) para auto-aprobar un dispositivo físico de pruebas del owner en entorno local.
 
 ### Pendientes / por confirmar
 - URL remota GitHub (owner/repo) para workflows de release/webhook.
