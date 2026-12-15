@@ -107,6 +107,7 @@ fun DebtsScreen(viewModel: DebtsViewModel) {
     state.selected?.let { detail ->
         DebtDetailDialog(
             debt = detail,
+            suggestedRateFor = viewModel::suggestedRateFor,
             onDismiss = viewModel::clearSelected,
             onPay = { installmentUuid, amount, currency, rateUsed ->
                 viewModel.payInstallment(detail.uuid, installmentUuid, amount, currency, rateUsed)
@@ -133,13 +134,14 @@ private fun DebtCard(debt: DebtDto, onClick: () -> Unit) {
 @Composable
 private fun DebtDetailDialog(
     debt: DebtDto,
+    suggestedRateFor: (String) -> String,
     onDismiss: () -> Unit,
     onPay: (installmentUuid: String, amount: String?, currency: String?, rateUsed: String?) -> Unit
 ) {
     var payInstallmentUuid by remember { mutableStateOf<String?>(null) }
     var payAmount by remember { mutableStateOf("") }
     var payCurrency by remember { mutableStateOf(debt.currency) }
-    var payRate by remember { mutableStateOf("1") }
+    var payRate by remember { mutableStateOf(suggestedRateFor(debt.currency)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -161,7 +163,7 @@ private fun DebtDetailDialog(
                                     payInstallmentUuid = inst.uuid
                                     payAmount = inst.amount
                                     payCurrency = debt.currency
-                                    payRate = "1"
+                                    payRate = suggestedRateFor(debt.currency)
                                 }) { Text("Registrar pago") }
                             } else {
                                 Text("Pagada: ${inst.paidAt ?: ""}", style = MaterialTheme.typography.bodySmall)
@@ -183,11 +185,11 @@ private fun DebtDetailDialog(
                     OutlinedTextField(payAmount, { payAmount = it }, label = { Text("Monto pagado") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("USD", "EUR", "VES").forEach { c ->
-                            FilterChip(selected = payCurrency == c, onClick = { payCurrency = c }, label = { Text(c) })
+                            FilterChip(selected = payCurrency == c, onClick = { payCurrency = c; payRate = suggestedRateFor(c) }, label = { Text(c) })
                         }
                     }
                     OutlinedTextField(payRate, { payRate = it }, label = { Text("Tasa usada (manual)") }, singleLine = true)
-                    Text("Si pagas en otra moneda, registra la tasa usada del día.", style = MaterialTheme.typography.bodySmall)
+                    Text("Si pagas en otra moneda, registra la tasa usada del día (puedes ajustarla).", style = MaterialTheme.typography.bodySmall)
                 }
             },
             confirmButton = {

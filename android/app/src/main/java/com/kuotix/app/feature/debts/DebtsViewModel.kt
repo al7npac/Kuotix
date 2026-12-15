@@ -7,6 +7,7 @@ import com.kuotix.app.core.notifications.DebtReminderScheduler
 import com.kuotix.app.core.network.CreateDebtRequest
 import com.kuotix.app.core.network.DebtDto
 import com.kuotix.app.data.repository.DebtsRepository
+import com.kuotix.app.data.repository.RatesRepository
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -26,12 +27,25 @@ data class DebtsUiState(
 @HiltViewModel
 class DebtsViewModel @Inject constructor(
     private val repo: DebtsRepository,
+    private val ratesRepository: RatesRepository,
     @ApplicationContext private val appContext: Context
 ) : ViewModel() {
     private val _uiState = MutableStateFlow(DebtsUiState(loading = true))
     val uiState: StateFlow<DebtsUiState> = _uiState.asStateFlow()
+    private var cachedRates: List<com.kuotix.app.core.database.ExchangeRateEntity> = emptyList()
 
-    init { refresh() }
+    init {
+        refresh()
+        viewModelScope.launch { cachedRates = runCatching { ratesRepository.getRates() }.getOrDefault(emptyList()) }
+    }
+
+    fun suggestedRateFor(currency: String): String {
+        val c = currency.uppercase()
+        if (c == "VES" || c == "BS") return "1.00000000"
+        val rate = cachedRates.firstOrNull { it.currency.equals(c, true) && it.source.equals("oficial", true) }
+            ?: cachedRates.firstOrNull { it.currency.equals(c, true) }
+        return rate?.average?.toBigDecimal()?.setScale(8, java.math.RoundingMode.HALF_UP)?.toPlainString() ?: "1.00000000"
+    }
 
     fun refresh() {
         viewModelScope.launch {
