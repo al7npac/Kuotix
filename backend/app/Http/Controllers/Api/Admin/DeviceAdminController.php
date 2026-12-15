@@ -4,12 +4,33 @@ namespace App\Http\Controllers\Api\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Device;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
+use Laravel\Sanctum\PersonalAccessToken;
 
 class DeviceAdminController extends Controller
 {
+    public function users(): JsonResponse
+    {
+        $users = User::query()->orderBy('id')->get(['id', 'name', 'email', 'role']);
+
+        return response()->json(['users' => $users]);
+    }
+
+    public function devicesByUser(User $user): JsonResponse
+    {
+        $devices = Device::with('user:id,name,email,role')
+            ->where('user_id', $user->id)
+            ->orderByDesc('last_seen_at')
+            ->orderByDesc('id')
+            ->get()
+            ->map(fn (Device $d) => $this->payload($d));
+
+        return response()->json(['devices' => $devices]);
+    }
+
     public function index(Request $request): JsonResponse
     {
         $devices = Device::with('user:id,name,email,role')
@@ -65,6 +86,8 @@ class DeviceAdminController extends Controller
                 'blocked_reason' => $data['reason'] ?? null,
             ])->save();
 
+            // Revoke tokens bound to this device (and any legacy tokens without device binding for safety when blocking).
+            PersonalAccessToken::query()->where('device_id', $device->id)->delete();
             $device->tokens()->delete();
         });
 
@@ -93,6 +116,7 @@ class DeviceAdminController extends Controller
                 'role' => $device->user->role,
             ] : null,
             'user_id' => $device->user_id,
+            'uuid' => $device->device_uuid,
             'device_uuid' => $device->device_uuid,
             'name' => $device->name,
             'model' => $device->model,

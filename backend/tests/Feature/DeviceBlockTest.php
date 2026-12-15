@@ -48,10 +48,16 @@ it('blocks a device and revokes its tokens', function () {
     $targetToken->accessToken->forceFill(['device_id' => $targetDevice->id])->save();
 
     $this->withToken($ownerToken->plainTextToken)
-        ->postJson('/api/admin/devices/'.$targetDevice->id.'/block', ['reason' => 'Stolen'])
+        ->postJson('/api/admin/devices/'.$targetDevice->device_uuid.'/block', ['reason' => 'Stolen'])
         ->assertOk()
         ->assertJsonPath('device.status', Device::STATUS_BLOCKED);
 
     $this->assertDatabaseHas('devices', ['id' => $targetDevice->id, 'status' => Device::STATUS_BLOCKED]);
     $this->assertDatabaseCount('personal_access_tokens', 1); // only owner token remains
+
+    $this->withToken($targetToken->plainTextToken)
+        ->withHeader('X-Device-Uuid', $targetDevice->device_uuid)
+        ->getJson('/api/rates')
+        ->assertStatus(403)
+        ->assertJsonPath('code', 'device_blocked');
 });

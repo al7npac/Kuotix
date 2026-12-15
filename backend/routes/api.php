@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\Route;
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:login');
 Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:login');
 
-Route::middleware(['auth:sanctum', 'device.active', 'throttle:api'])->group(function () {
+Route::middleware(['device.header', 'auth:sanctum', 'device.active', 'throttle:api'])->group(function () {
     Route::post('/auth/logout', [AuthController::class, 'logout']);
 
     Route::get('/rates', [RateController::class, 'index']);
@@ -31,10 +31,12 @@ Route::middleware(['auth:sanctum', 'device.active', 'throttle:api'])->group(func
     Route::post('/debts/{uuid}/installments/{installmentUuid}/pay', [DebtController::class, 'payInstallment']);
 
     Route::middleware('role.owner')->prefix('admin')->group(function () {
+        Route::get('/users', [DeviceAdminController::class, 'users']);
+        Route::get('/users/{user}/devices', [DeviceAdminController::class, 'devicesByUser']);
         Route::get('/devices', [DeviceAdminController::class, 'index']);
         Route::get('/stats', [DeviceAdminController::class, 'stats']);
-        Route::post('/devices/{device}/approve', [DeviceAdminController::class, 'approve']);
-        Route::post('/devices/{device}/block', [DeviceAdminController::class, 'block']);
-        Route::post('/devices/{device}/unblock', [DeviceAdminController::class, 'unblock']);
+        Route::post('/devices/{device:device_uuid}/approve', [DeviceAdminController::class, 'approve']);
+        Route::post('/devices/{device:device_uuid}/block', [DeviceAdminController::class, 'block']);
+        Route::post('/devices/{device:device_uuid}/unblock', [DeviceAdminController::class, 'unblock']);
     });
 });

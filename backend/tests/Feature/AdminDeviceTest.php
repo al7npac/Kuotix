@@ -23,9 +23,13 @@ it('returns 403 for user on admin routes', function () {
     ]);
     $token = tokenForDevice($user, $device);
 
+    $this->withToken($token)->getJson('/api/admin/users')->assertStatus(403)->assertJsonPath('code', 'forbidden');
+    $this->withToken($token)->getJson('/api/admin/users/'.$user->id.'/devices')->assertStatus(403)->assertJsonPath('code', 'forbidden');
     $this->withToken($token)->getJson('/api/admin/devices')->assertStatus(403)->assertJsonPath('code', 'forbidden');
     $this->withToken($token)->getJson('/api/admin/stats')->assertStatus(403)->assertJsonPath('code', 'forbidden');
-    $this->withToken($token)->postJson('/api/admin/devices/'.$device->id.'/block')->assertStatus(403);
+    $this->withToken($token)->postJson('/api/admin/devices/'.$device->device_uuid.'/approve')->assertStatus(403)->assertJsonPath('code', 'forbidden');
+    $this->withToken($token)->postJson('/api/admin/devices/'.$device->device_uuid.'/block')->assertStatus(403)->assertJsonPath('code', 'forbidden');
+    $this->withToken($token)->postJson('/api/admin/devices/'.$device->device_uuid.'/unblock')->assertStatus(403)->assertJsonPath('code', 'forbidden');
 });
 
 it('allows owner to list stats and manage devices', function () {
@@ -54,11 +58,11 @@ it('allows owner to list stats and manage devices', function () {
         ->assertJsonPath('pending', 1)
         ->assertJsonPath('active', 1);
 
-    $this->withToken($ownerToken)->postJson('/api/admin/devices/'.$pending->id.'/approve')
+    $this->withToken($ownerToken)->postJson('/api/admin/devices/'.$pending->device_uuid.'/approve')
         ->assertOk()
         ->assertJsonPath('device.status', Device::STATUS_ACTIVE);
 
-    $this->withToken($ownerToken)->postJson('/api/admin/devices/'.$pending->id.'/block', ['reason' => 'Lost'])
+    $this->withToken($ownerToken)->postJson('/api/admin/devices/'.$pending->device_uuid.'/block', ['reason' => 'Lost'])
         ->assertOk()
         ->assertJsonPath('device.status', Device::STATUS_BLOCKED)
         ->assertJsonPath('device.blocked_reason', 'Lost');

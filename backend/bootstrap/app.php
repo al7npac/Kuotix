@@ -1,5 +1,6 @@
 <?php
 
+use App\Http\Middleware\EnsureDeviceHeaderIsAllowed;
 use App\Http\Middleware\EnsureDeviceIsActive;
 use App\Http\Middleware\EnsureUserIsOwner;
 use Illuminate\Auth\Access\AuthorizationException;
@@ -23,6 +24,7 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->redirectGuestsTo(fn () => null);
         $middleware->alias([
+            'device.header' => EnsureDeviceHeaderIsAllowed::class,
             'device.active' => EnsureDeviceIsActive::class,
             'role.owner' => EnsureUserIsOwner::class,
         ]);
