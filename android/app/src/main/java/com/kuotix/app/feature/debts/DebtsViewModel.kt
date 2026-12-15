@@ -71,9 +71,9 @@ class DebtsViewModel @Inject constructor(
         }
     }
 
-    fun payInstallment(debtUuid: String, installmentUuid: String) {
+    fun payInstallment(debtUuid: String, installmentUuid: String, amount: String?, currency: String?, rateUsed: String?) {
         viewModelScope.launch {
-            val result = repo.payInstallment(debtUuid, installmentUuid)
+            val result = repo.payInstallment(debtUuid, installmentUuid, amount, currency, rateUsed)
             result.onSuccess {
                 _uiState.value = _uiState.value.copy(selected = it, message = "Pago registrado.")
                 refresh()

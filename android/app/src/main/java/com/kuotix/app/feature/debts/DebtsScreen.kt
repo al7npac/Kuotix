@@ -108,7 +108,9 @@ fun DebtsScreen(viewModel: DebtsViewModel) {
         DebtDetailDialog(
             debt = detail,
             onDismiss = viewModel::clearSelected,
-            onPay = { installmentUuid -> viewModel.payInstallment(detail.uuid, installmentUuid) }
+            onPay = { installmentUuid, amount, currency, rateUsed ->
+                viewModel.payInstallment(detail.uuid, installmentUuid, amount, currency, rateUsed)
+            }
         )
     }
 }
@@ -129,7 +131,16 @@ private fun DebtCard(debt: DebtDto, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DebtDetailDialog(debt: DebtDto, onDismiss: () -> Unit, onPay: (String) -> Unit) {
+private fun DebtDetailDialog(
+    debt: DebtDto,
+    onDismiss: () -> Unit,
+    onPay: (installmentUuid: String, amount: String?, currency: String?, rateUsed: String?) -> Unit
+) {
+    var payInstallmentUuid by remember { mutableStateOf<String?>(null) }
+    var payAmount by remember { mutableStateOf("") }
+    var payCurrency by remember { mutableStateOf(debt.currency) }
+    var payRate by remember { mutableStateOf("1") }
+
     AlertDialog(
         onDismissRequest = onDismiss,
         confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
@@ -146,7 +157,12 @@ private fun DebtDetailDialog(debt: DebtDto, onDismiss: () -> Unit, onPay: (Strin
                             Text("#${inst.number} · ${inst.dueDate ?: "-"} · ${debt.currency} ${inst.amount}")
                             Text("Estado: ${statusEs(inst.status)}${if ((inst.lateFeeAmount ?: "0.00") != "0.00") " · Mora: ${inst.lateFeeAmount}" else ""}", style = MaterialTheme.typography.bodySmall)
                             if (inst.status != "paid") {
-                                TextButton(onClick = { onPay(inst.uuid) }) { Text("Registrar pago") }
+                                TextButton(onClick = {
+                                    payInstallmentUuid = inst.uuid
+                                    payAmount = inst.amount
+                                    payCurrency = debt.currency
+                                    payRate = "1"
+                                }) { Text("Registrar pago") }
                             } else {
                                 Text("Pagada: ${inst.paidAt ?: ""}", style = MaterialTheme.typography.bodySmall)
                             }
@@ -156,6 +172,33 @@ private fun DebtDetailDialog(debt: DebtDto, onDismiss: () -> Unit, onPay: (Strin
             }
         }
     )
+
+    val target = payInstallmentUuid
+    if (target != null) {
+        AlertDialog(
+            onDismissRequest = { payInstallmentUuid = null },
+            title = { Text("Registrar pago de cuota") },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(payAmount, { payAmount = it }, label = { Text("Monto pagado") }, singleLine = true)
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        listOf("USD", "EUR", "VES").forEach { c ->
+                            FilterChip(selected = payCurrency == c, onClick = { payCurrency = c }, label = { Text(c) })
+                        }
+                    }
+                    OutlinedTextField(payRate, { payRate = it }, label = { Text("Tasa usada (manual)") }, singleLine = true)
+                    Text("Si pagas en otra moneda, registra la tasa usada del día.", style = MaterialTheme.typography.bodySmall)
+                }
+            },
+            confirmButton = {
+                Button(onClick = {
+                    onPay(target, payAmount.replace(',', '.'), payCurrency, payRate.replace(',', '.'))
+                    payInstallmentUuid = null
+                }) { Text("Confirmar pago") }
+            },
+            dismissButton = { TextButton(onClick = { payInstallmentUuid = null }) { Text("Cancelar") } }
+        )
+    }
 }
 
 @Composable

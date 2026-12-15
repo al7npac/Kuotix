@@ -32,8 +32,18 @@ class DebtsRepository @Inject constructor(
         resp.body()?.debt ?: error("Respuesta inválida")
     }
 
-    suspend fun payInstallment(debtUuid: String, installmentUuid: String): Result<DebtDto> = runCatching {
-        val resp = api.payDebtInstallment(debtUuid, installmentUuid, PayInstallmentRequest())
+    suspend fun payInstallment(
+        debtUuid: String,
+        installmentUuid: String,
+        amount: String? = null,
+        currency: String? = null,
+        rateUsed: String? = null
+    ): Result<DebtDto> = runCatching {
+        val resp = api.payDebtInstallment(
+            debtUuid,
+            installmentUuid,
+            PayInstallmentRequest(amount = amount, currency = currency, rateUsed = rateUsed)
+        )
         if (!resp.isSuccessful) error("No se pudo registrar el pago (${resp.code()})")
         resp.body()?.debt ?: error("Respuesta inválida")
     }
