@@ -84,16 +84,16 @@ Publicar un release con tag `vX.Y.Z` (o ejecutar el workflow con `workflow_dispa
 1. Compila `githubRelease` con la versión del tag.
 2. Firma el APK con el keystore configurado en secretos.
 3. Sube `app-release.apk` y `app-release.apk.sha256` al release.
-4. Notifica el backend mediante el webhook firmado.
+4. Notifica el backend mediante el webhook firmado si la URL y el secreto están configurados; si no, omite este paso.
 
 Secretos del repositorio:
 
 - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
-- `KUOTIX_RELEASE_WEBHOOK_SECRET`
+- `KUOTIX_RELEASE_WEBHOOK_SECRET` (opcional; necesario solo para notificar al backend)
 
 Variables del repositorio:
 
-- `KUOTIX_RELEASE_WEBHOOK_URL`: URL completa de `POST /api/webhooks/release`.
+- `KUOTIX_RELEASE_WEBHOOK_URL`: URL completa de `POST /api/webhooks/release` (opcional; si falta, se omite la notificación).
 - `KUOTIX_MIN_VERSION_CODE`: opcional; si se omite, usa el `versionCode` del release.
 
 La app con flavor `github` consulta la versión al abrir y al volver a primer plano (máximo cada 6 horas), muestra el diálogo con notas, permite silenciar 12 horas y fuerza la actualización cuando la versión instalada es menor que `min_version_code`. La descarga verifica SHA-256 antes de instalar con `PackageInstaller`.

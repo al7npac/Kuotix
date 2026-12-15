@@ -86,7 +86,7 @@ jobs:
             "$RUNNER_TEMP/app-release.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
 
-      - name: Notify backend
+      - name: Notify backend (optional)
         shell: bash
         env:
           WEBHOOK_URL: ${{ vars.KUOTIX_RELEASE_WEBHOOK_URL }}
@@ -94,8 +94,10 @@ jobs:
           RELEASE_NOTES: ${{ github.event.release.body }}
           MIN_VERSION_CODE: ${{ vars.KUOTIX_MIN_VERSION_CODE }}
         run: |
-          test -n "$WEBHOOK_URL"
-          test -n "$WEBHOOK_SECRET"
+          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            echo "Backend webhook is not configured; skipping notification."
+            exit 0
+          fi
           SHA256=$(tr -d '\r\n' < "$RUNNER_TEMP/app-release.apk.sha256")
           PAYLOAD=$(jq -n \
             --arg version_name "$VERSION" \
