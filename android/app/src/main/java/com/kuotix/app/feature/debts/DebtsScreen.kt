@@ -134,14 +134,14 @@ private fun DebtCard(debt: DebtDto, onClick: () -> Unit) {
 @Composable
 private fun DebtDetailDialog(
     debt: DebtDto,
-    suggestedRateFor: (String) -> String,
+    suggestedRateFor: (paymentCurrency: String, debtCurrency: String) -> String,
     onDismiss: () -> Unit,
     onPay: (installmentUuid: String, amount: String?, currency: String?, rateUsed: String?) -> Unit
 ) {
     var payInstallmentUuid by remember { mutableStateOf<String?>(null) }
     var payAmount by remember { mutableStateOf("") }
     var payCurrency by remember { mutableStateOf(debt.currency) }
-    var payRate by remember { mutableStateOf(suggestedRateFor(debt.currency)) }
+    var payRate by remember { mutableStateOf(suggestedRateFor(debt.currency, debt.currency)) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -163,7 +163,7 @@ private fun DebtDetailDialog(
                                     payInstallmentUuid = inst.uuid
                                     payAmount = inst.amount
                                     payCurrency = debt.currency
-                                    payRate = suggestedRateFor(debt.currency)
+                                    payRate = suggestedRateFor(debt.currency, debt.currency)
                                 }) { Text("Registrar pago") }
                             } else {
                                 Text("Pagada: ${inst.paidAt ?: ""}", style = MaterialTheme.typography.bodySmall)
@@ -185,7 +185,7 @@ private fun DebtDetailDialog(
                     OutlinedTextField(payAmount, { payAmount = it }, label = { Text("Monto pagado") }, singleLine = true)
                     Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         listOf("USD", "EUR", "VES").forEach { c ->
-                            FilterChip(selected = payCurrency == c, onClick = { payCurrency = c; payRate = suggestedRateFor(c) }, label = { Text(c) })
+                            FilterChip(selected = payCurrency == c, onClick = { payCurrency = c; payRate = suggestedRateFor(c, debt.currency) }, label = { Text(c) })
                         }
                     }
                     OutlinedTextField(payRate, { payRate = it }, label = { Text("Tasa usada (manual)") }, singleLine = true)

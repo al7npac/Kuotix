@@ -39,12 +39,25 @@ class DebtsViewModel @Inject constructor(
         viewModelScope.launch { cachedRates = runCatching { ratesRepository.getRates() }.getOrDefault(emptyList()) }
     }
 
-    fun suggestedRateFor(currency: String): String {
-        val c = currency.uppercase()
-        if (c == "VES" || c == "BS") return "1.00000000"
-        val rate = cachedRates.firstOrNull { it.currency.equals(c, true) && it.source.equals("oficial", true) }
-            ?: cachedRates.firstOrNull { it.currency.equals(c, true) }
-        return rate?.average?.toBigDecimal()?.setScale(8, java.math.RoundingMode.HALF_UP)?.toPlainString() ?: "1.00000000"
+    fun suggestedRateFor(paymentCurrency: String, debtCurrency: String): String {
+        val from = paymentCurrency.uppercase()
+        val to = debtCurrency.uppercase()
+        if (from == to) return "1.00000000"
+
+        fun toVesRate(currency: String): java.math.BigDecimal? {
+            val c = currency.uppercase()
+            if (c == "VES" || c == "BS") return java.math.BigDecimal.ONE
+            val rate = cachedRates.firstOrNull { it.currency.equals(c, true) && it.source.equals("oficial", true) }
+                ?: cachedRates.firstOrNull { it.currency.equals(c, true) }
+            return rate?.average?.toBigDecimal()
+        }
+
+        val fromVes = toVesRate(from)
+        val toVes = toVesRate(to)
+        if (fromVes == null || toVes == null || toVes.compareTo(java.math.BigDecimal.ZERO) == 0) {
+            return "1.00000000"
+        }
+        return fromVes.divide(toVes, 8, java.math.RoundingMode.HALF_UP).toPlainString()
     }
 
     fun refresh() {

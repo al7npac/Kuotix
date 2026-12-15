@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Debt;
 use App\Models\DebtInstallment;
 use App\Models\DebtPayment;
+use App\Models\ExchangeRate;
 use App\Services\LoanScheduleCalculator;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -140,6 +141,26 @@ class DebtController extends Controller
             $installment->paid_at = isset($data['paid_at']) ? Carbon::parse($data['paid_at']) : now();
             $installment->save();
 
+            $currency = strtoupper((string) ($data['currency'] ?? $debt->currency));
+            $amount = $this->money($data['amount'] ?? $installment->amount);
+
+            // Basic currency conversion using latest cached rates (Bs per USD/EUR). VES base = 1.
+            $rateUsed = $data['rate_used'] ?? $this->resolveRateUsed($currency, $debt->currency);
+            $amountInDebtCurrency = $this->convertAmount($amount, $currency, $debt->currency, (string) $rateUsed);
+
+            // Full installment payments only (phase assumption). Store the original paid amount/currency + rate used.
+            // If currencies differ, keep payment record in paid currency but ensure installment is fully settled.
+            if (bccomp($amountInDebtCurrency, $this->money($installment->amount), 2) < 0) {
+                // Allow small rounding tolerance by treating near-equal as full; otherwise reject partial.
+                $diff = bcsub($this->money($installment->amount), $amountInDebtCurrency, 2);
+                if (bccomp($diff, '0.05', 2) === 1) {
+                    abort(response()->json([
+                        'message' => 'Partial payments are not supported yet. Pay the full installment amount.',
+                        'code' => 'partial_payment_not_supported',
+                    ], 422));
+                }
+            }
+
             return DebtPayment::create([
                 'user_id' => $user->id,
                 'debt_id' => $debt->id,
@@ -147,9 +168,9 @@ class DebtController extends Controller
                 'installment_id' => $installment->id,
                 'installment_uuid' => $installment->uuid,
                 'uuid' => (string) Str::uuid(),
-                'amount' => $this->money($data['amount'] ?? $installment->amount),
-                'currency' => strtoupper($data['currency'] ?? $debt->currency),
-                'rate_used' => $data['rate_used'] ?? 1,
+                'amount' => $amount,
+                'currency' => $currency,
+                'rate_used' => $rateUsed,
                 'paid_at' => $installment->paid_at,
                 'notes' => $data['notes'] ?? null,
             ]);
@@ -282,9 +303,56 @@ class DebtController extends Controller
 
     private function money(mixed $value): string
     {
-        $n = number_format((float) $value, 2, '.', '');
+        return number_format((float) $value, 2, '.', '');
+    }
 
-        // ensure HALF_UP-like formatting for typical inputs; bc math used where critical
-        return $n;
+    private function resolveRateUsed(string $paymentCurrency, string $debtCurrency): string
+    {
+        $paymentCurrency = strtoupper($paymentCurrency);
+        $debtCurrency = strtoupper($debtCurrency);
+        if ($paymentCurrency === $debtCurrency) {
+            return '1.00000000';
+        }
+        $paymentToVes = $this->currencyToVesRate($paymentCurrency);
+        $debtToVes = $this->currencyToVesRate($debtCurrency);
+        if (bccomp($debtToVes, '0', 8) === 0) {
+            return '1.00000000';
+        }
+
+        return bcdiv($paymentToVes, $debtToVes, 8);
+    }
+
+    private function convertAmount(string $amount, string $fromCurrency, string $toCurrency, string $rateUsed): string
+    {
+        if (strtoupper($fromCurrency) === strtoupper($toCurrency)) {
+            return $this->money($amount);
+        }
+
+        return $this->money(bcmul((string) $amount, (string) $rateUsed, 8));
+    }
+
+    private function currencyToVesRate(string $currency): string
+    {
+        $currency = strtoupper($currency);
+        if ($currency === 'VES' || $currency === 'BS') {
+            return '1.00000000';
+        }
+
+        $rate = ExchangeRate::query()
+            ->where('currency', $currency)
+            ->where('source', 'oficial')
+            ->orderByDesc('fetched_at')
+            ->orderByDesc('id')
+            ->value('average');
+
+        if ($rate === null) {
+            $rate = ExchangeRate::query()
+                ->where('currency', $currency)
+                ->orderByDesc('fetched_at')
+                ->orderByDesc('id')
+                ->value('average');
+        }
+
+        return $rate !== null ? (string) $rate : '1.00000000';
     }
 }
