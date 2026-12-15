@@ -8,6 +8,7 @@ import com.kuotix.app.core.database.KuotixDatabase
 import com.kuotix.app.core.database.ExchangeRateDao
 import com.kuotix.app.core.network.AuthInterceptor
 import com.kuotix.app.core.network.KuotixApi
+import com.kuotix.app.core.network.resolveApiBaseUrl
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -47,7 +48,7 @@ object AppModule {
     @Singleton
     fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit {
         return Retrofit.Builder()
-            .baseUrl(BuildConfig.API_BASE_URL)
+            .baseUrl(resolveApiBaseUrl())
             .client(okHttpClient)
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()

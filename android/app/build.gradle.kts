@@ -23,6 +23,7 @@ android {
             useSupportLibrary = true
         }
         buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080/api/\"")
+        buildConfigField("String", "API_BASE_URL_PHYSICAL", "\"http://127.0.0.1:8080/api/\"")
     }
 
     flavorDimensions += "distribution"

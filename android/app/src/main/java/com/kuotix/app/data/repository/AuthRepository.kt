@@ -8,6 +8,9 @@ import com.kuotix.app.core.network.LoginRequest
 import com.kuotix.app.core.network.RegisterRequest
 import com.kuotix.app.core.security.SessionStore
 import kotlinx.serialization.json.Json
+import kotlinx.serialization.json.jsonArray
+import kotlinx.serialization.json.jsonObject
+import kotlinx.serialization.json.jsonPrimitive
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -89,7 +92,7 @@ class AuthRepository @Inject constructor(
         val msg = when (code) {
             "device_pending" -> "Este dispositivo está pendiente de aprobación por el dueño."
             "device_blocked" -> "Este dispositivo fue bloqueado. Contacta al dueño."
-            "validation_error" -> err?.message ?: "Datos inválidos."
+            "validation_error" -> parseFieldErrors(errorRaw) ?: err?.message ?: "Datos inválidos."
             else -> err?.message ?: body?.message ?: "Error de autenticación ($httpCode)."
         }
         if (code == "device_blocked") sessionStore.clearSession()
@@ -101,6 +104,19 @@ class AuthRepository @Inject constructor(
             pendingApproval = code == "device_pending",
             blocked = code == "device_blocked"
         )
+    }
+
+    private fun parseFieldErrors(raw: String?): String? {
+        if (raw.isNullOrBlank()) return null
+        return try {
+            val root = json.parseToJsonElement(raw).jsonObject
+            val errors = root["errors"]?.jsonObject ?: return null
+            val first = errors.entries.firstOrNull() ?: return null
+            val firstMsg = first.value.jsonArray.firstOrNull()?.jsonPrimitive?.content
+            firstMsg
+        } catch (_: Exception) {
+            null
+        }
     }
 
     private fun parseError(raw: String?): com.kuotix.app.core.network.ApiErrorResponse? {
