@@ -241,6 +241,13 @@ class DebtController extends Controller
             'progress_paid' => $paid->count(),
             'status_label' => $status,
             'next_due_date' => $next?->due_date?->toDateString(),
+            'installments' => $installments->map(fn (DebtInstallment $i) => [
+                'uuid' => $i->uuid,
+                'number' => $i->number,
+                'due_date' => $i->due_date?->toDateString(),
+                'amount' => (string) $i->amount,
+                'status' => $i->status,
+            ])->values(),
         ];
     }
 
