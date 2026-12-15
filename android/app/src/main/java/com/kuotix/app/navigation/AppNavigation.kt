@@ -30,7 +30,8 @@ import com.kuotix.app.data.repository.AuthRepository
 import com.kuotix.app.feature.auth.AuthScreen
 import com.kuotix.app.feature.auth.AuthViewModel
 import com.kuotix.app.feature.currencies.CurrenciesScreen
-import com.kuotix.app.feature.debts.DebtsPlaceholderScreen
+import com.kuotix.app.feature.debts.DebtsScreen
+import com.kuotix.app.feature.debts.DebtsViewModel
 import com.kuotix.app.feature.home.HomeScreen
 import com.kuotix.app.feature.home.HomeViewModel
 import com.kuotix.app.feature.movements.MovementsScreen
@@ -93,7 +94,7 @@ fun AppNavigation(authRepository: AuthRepository) {
             composable(Dest.Home.route) { HomeScreen(viewModel = homeVm, onOpenMovements = { navController.navigate(Dest.Movements.route) }) }
             composable(Dest.Movements.route) { MovementsScreen(viewModel = movementsVm) }
             composable(Dest.Currencies.route) { CurrenciesScreen(viewModel = homeVm) }
-            composable(Dest.Debts.route) { DebtsPlaceholderScreen() }
+            composable(Dest.Debts.route) { val debtsVm: DebtsViewModel = hiltViewModel(); DebtsScreen(viewModel = debtsVm) }
             composable(Dest.Settings.route) {
                 SettingsScreen(
                     userName = authRepository.getUserName(),

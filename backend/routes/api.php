@@ -3,6 +3,7 @@
 use App\Http\Controllers\Api\Admin\DeviceAdminController;
 use App\Http\Controllers\Api\AppVersionController;
 use App\Http\Controllers\Api\AuthController;
+use App\Http\Controllers\Api\DebtController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\RateController;
 use App\Http\Controllers\Api\SyncController;
@@ -23,6 +24,11 @@ Route::middleware(['auth:sanctum', 'device.active', 'throttle:api'])->group(func
 
     Route::post('/sync/push', [SyncController::class, 'push']);
     Route::get('/sync/pull', [SyncController::class, 'pull']);
+
+    Route::get('/debts', [DebtController::class, 'index']);
+    Route::post('/debts', [DebtController::class, 'store']);
+    Route::get('/debts/{uuid}', [DebtController::class, 'show']);
+    Route::post('/debts/{uuid}/installments/{installmentUuid}/pay', [DebtController::class, 'payInstallment']);
 
     Route::middleware('role.owner')->prefix('admin')->group(function () {
         Route::get('/devices', [DeviceAdminController::class, 'index']);

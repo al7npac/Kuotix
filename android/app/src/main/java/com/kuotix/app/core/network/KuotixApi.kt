@@ -4,6 +4,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Path
 import retrofit2.http.Query
 
 interface KuotixApi {
@@ -30,4 +31,20 @@ interface KuotixApi {
 
     @GET("sync/pull")
     suspend fun syncPull(@Query("since") since: String? = null): Response<SyncPullResponse>
+
+    @GET("debts")
+    suspend fun getDebts(): Response<DebtsResponse>
+
+    @POST("debts")
+    suspend fun createDebt(@Body request: CreateDebtRequest): Response<DebtResponse>
+
+    @GET("debts/{uuid}")
+    suspend fun getDebt(@Path("uuid") uuid: String): Response<DebtResponse>
+
+    @POST("debts/{uuid}/installments/{installmentUuid}/pay")
+    suspend fun payDebtInstallment(
+        @Path("uuid") uuid: String,
+        @Path("installmentUuid") installmentUuid: String,
+        @Body request: PayInstallmentRequest = PayInstallmentRequest()
+    ): Response<PayInstallmentResponse>
 }

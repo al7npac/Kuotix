@@ -1,0 +1,82 @@
+package com.kuotix.app.feature.debts
+
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.kuotix.app.core.network.CreateDebtRequest
+import com.kuotix.app.core.network.DebtDto
+import com.kuotix.app.data.repository.DebtsRepository
+import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import javax.inject.Inject
+
+data class DebtsUiState(
+    val loading: Boolean = false,
+    val debts: List<DebtDto> = emptyList(),
+    val selected: DebtDto? = null,
+    val message: String? = null,
+    val error: String? = null
+)
+
+@HiltViewModel
+class DebtsViewModel @Inject constructor(
+    private val repo: DebtsRepository
+) : ViewModel() {
+    private val _uiState = MutableStateFlow(DebtsUiState(loading = true))
+    val uiState: StateFlow<DebtsUiState> = _uiState.asStateFlow()
+
+    init { refresh() }
+
+    fun refresh() {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(loading = true, error = null)
+            val result = repo.listDebts()
+            _uiState.value = _uiState.value.copy(
+                loading = false,
+                debts = result.getOrElse { emptyList() },
+                error = result.exceptionOrNull()?.message
+            )
+        }
+    }
+
+    fun loadDetail(uuid: String) {
+        viewModelScope.launch {
+            val result = repo.getDebt(uuid)
+            result.onSuccess { _uiState.value = _uiState.value.copy(selected = it, error = null) }
+                .onFailure { _uiState.value = _uiState.value.copy(error = it.message) }
+        }
+    }
+
+    fun clearSelected() { _uiState.value = _uiState.value.copy(selected = null) }
+
+    fun createDebt(request: CreateDebtRequest, onDone: () -> Unit = {}) {
+        viewModelScope.launch {
+            _uiState.value = _uiState.value.copy(loading = true, error = null)
+            val result = repo.createDebt(request)
+            if (result.isSuccess) {
+                _uiState.value = _uiState.value.copy(message = "Deuda creada.")
+                refresh()
+                onDone()
+            } else {
+                _uiState.value = _uiState.value.copy(loading = false, error = result.exceptionOrNull()?.message ?: "No se pudo crear")
+            }
+        }
+    }
+
+    fun payInstallment(debtUuid: String, installmentUuid: String) {
+        viewModelScope.launch {
+            val result = repo.payInstallment(debtUuid, installmentUuid)
+            result.onSuccess {
+                _uiState.value = _uiState.value.copy(selected = it, message = "Pago registrado.")
+                refresh()
+            }.onFailure {
+                _uiState.value = _uiState.value.copy(error = it.message ?: "No se pudo registrar el pago")
+            }
+        }
+    }
+
+    fun consumeMessage() { _uiState.value = _uiState.value.copy(message = null) }
+    fun clearError() { _uiState.value = _uiState.value.copy(error = null) }
+}

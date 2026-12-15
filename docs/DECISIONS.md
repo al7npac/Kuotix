@@ -1,4 +1,4 @@
-﻿# Decisions (Kuotix)
+# Decisions (Kuotix)
 
 Registro de decisiones y supuestos. Si una decisión no estaba cubierta por el prompt, se eligió la opción más simple.
 
@@ -36,3 +36,9 @@ Registro de decisiones y supuestos. Si una decisión no estaba cubierta por el p
 - URL remota GitHub (owner/repo) para workflows de release/webhook.
 - Confirmación final de `applicationId` y símbolos de moneda.
 - Definición exacta de comportamiento de mora (cargo único al pasar a `late`) se detallará en Fase 4.
+
+## Fase 4 (en progreso)
+- Pagos de deudas: solo pago por cuota completa en esta fase (parciales quedan para futuro), como indica el prompt.
+- Mora: se marca late al detectar vencimiento y se aplica el porcentaje de mora una sola vez por cuota (al detectarla vencida).
+- Cálculo de cuota fija: se usa amortización tipo francés; para coincidir con el ejemplo obligatorio (2200 USD, 18% anual, 12 meses => 201,69 USD) se redondea la cuota base a 2 decimales con FLOOR y se ajusta la última cuota para cerrar saldo en 0,00.
+- Base de tasa soportada por préstamo: nnual y monthly (por defecto anual). Periodicidad: mensual/quincenal/semanal.
