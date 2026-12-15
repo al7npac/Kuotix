@@ -5,6 +5,7 @@ use App\Http\Controllers\Api\AppVersionController;
 use App\Http\Controllers\Api\AuthController;
 use App\Http\Controllers\Api\DeviceController;
 use App\Http\Controllers\Api\RateController;
+use App\Http\Controllers\Api\SyncController;
 use Illuminate\Support\Facades\Route;
 
 Route::post('/auth/register', [AuthController::class, 'register'])->middleware('throttle:login');
@@ -19,6 +20,9 @@ Route::middleware(['auth:sanctum', 'device.active', 'throttle:api'])->group(func
     Route::post('/devices/heartbeat', [DeviceController::class, 'heartbeat']);
 
     Route::get('/app/version', [AppVersionController::class, 'show']);
+
+    Route::post('/sync/push', [SyncController::class, 'push']);
+    Route::get('/sync/pull', [SyncController::class, 'pull']);
 
     Route::middleware('role.owner')->prefix('admin')->group(function () {
         Route::get('/devices', [DeviceAdminController::class, 'index']);

@@ -5,6 +5,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AccountBalanceWallet
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Home
+import androidx.compose.material.icons.filled.ReceiptLong
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material3.Icon
 import androidx.compose.material3.NavigationBar
@@ -32,17 +33,20 @@ import com.kuotix.app.feature.currencies.CurrenciesScreen
 import com.kuotix.app.feature.debts.DebtsPlaceholderScreen
 import com.kuotix.app.feature.home.HomeScreen
 import com.kuotix.app.feature.home.HomeViewModel
+import com.kuotix.app.feature.movements.MovementsScreen
+import com.kuotix.app.feature.movements.MovementsViewModel
 import com.kuotix.app.feature.settings.SettingsScreen
 import kotlinx.coroutines.launch
 
 sealed class Dest(val route: String, val label: String, val icon: ImageVector) {
     data object Home : Dest("home", "Inicio", Icons.Filled.Home)
+    data object Movements : Dest("movements", "Movimientos", Icons.Filled.ReceiptLong)
     data object Currencies : Dest("currencies", "Monedas", Icons.Filled.CurrencyExchange)
     data object Debts : Dest("debts", "Deudas", Icons.Filled.AccountBalanceWallet)
     data object Settings : Dest("settings", "Ajustes", Icons.Filled.Settings)
 }
 
-private val bottomItems = listOf(Dest.Home, Dest.Currencies, Dest.Debts, Dest.Settings)
+private val bottomItems = listOf(Dest.Home, Dest.Movements, Dest.Currencies, Dest.Debts, Dest.Settings)
 
 @Composable
 fun AppNavigation(authRepository: AuthRepository) {
@@ -57,6 +61,7 @@ fun AppNavigation(authRepository: AuthRepository) {
 
     val navController = rememberNavController()
     val homeVm: HomeViewModel = hiltViewModel()
+    val movementsVm: MovementsViewModel = hiltViewModel()
 
     Scaffold(
         bottomBar = {
@@ -85,7 +90,8 @@ fun AppNavigation(authRepository: AuthRepository) {
             startDestination = Dest.Home.route,
             modifier = Modifier.padding(innerPadding)
         ) {
-            composable(Dest.Home.route) { HomeScreen(viewModel = homeVm) }
+            composable(Dest.Home.route) { HomeScreen(viewModel = homeVm, onOpenMovements = { navController.navigate(Dest.Movements.route) }) }
+            composable(Dest.Movements.route) { MovementsScreen(viewModel = movementsVm) }
             composable(Dest.Currencies.route) { CurrenciesScreen(viewModel = homeVm) }
             composable(Dest.Debts.route) { DebtsPlaceholderScreen() }
             composable(Dest.Settings.route) {

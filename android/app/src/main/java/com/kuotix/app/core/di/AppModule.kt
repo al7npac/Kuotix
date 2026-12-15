@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.room.Room
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.kuotix.app.BuildConfig
-import com.kuotix.app.core.database.KuotixDatabase
+import com.kuotix.app.core.database.CategoryDao
 import com.kuotix.app.core.database.ExchangeRateDao
+import com.kuotix.app.core.database.KuotixDatabase
+import com.kuotix.app.core.database.TransactionDao
 import com.kuotix.app.core.network.AuthInterceptor
 import com.kuotix.app.core.network.KuotixApi
 import com.kuotix.app.core.network.resolveApiBaseUrl
@@ -68,4 +70,10 @@ object AppModule {
 
     @Provides
     fun provideExchangeRateDao(db: KuotixDatabase): ExchangeRateDao = db.exchangeRateDao()
+
+    @Provides
+    fun provideCategoryDao(db: KuotixDatabase): CategoryDao = db.categoryDao()
+
+    @Provides
+    fun provideTransactionDao(db: KuotixDatabase): TransactionDao = db.transactionDao()
 }

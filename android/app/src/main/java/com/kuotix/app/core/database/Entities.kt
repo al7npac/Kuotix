@@ -26,3 +26,34 @@ data class SessionStateEntity(
     val role: String?,
     val deviceStatus: String?
 )
+
+@Entity(
+    tableName = "categories",
+    indices = [Index("uuid", unique = true), Index("updatedAt")]
+)
+data class CategoryEntity(
+    @PrimaryKey val uuid: String,
+    val name: String,
+    val kind: String, // income | expense
+    val updatedAt: String,
+    val deletedAt: String? = null,
+    val pendingSync: Boolean = true
+)
+
+@Entity(
+    tableName = "transactions",
+    indices = [Index("uuid", unique = true), Index("updatedAt"), Index("occurredAt"), Index("pendingSync")]
+)
+data class TransactionEntity(
+    @PrimaryKey val uuid: String,
+    val type: String, // income | expense
+    val amount: String, // decimal string
+    val currency: String,
+    val rateUsed: String,
+    val categoryUuid: String? = null,
+    val note: String? = null,
+    val occurredAt: String,
+    val updatedAt: String,
+    val deletedAt: String? = null,
+    val pendingSync: Boolean = true
+)

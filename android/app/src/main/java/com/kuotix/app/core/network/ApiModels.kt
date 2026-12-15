@@ -87,3 +87,44 @@ data class RateDto(
 data class RatesResponse(
     val rates: List<RateDto> = emptyList()
 )
+@Serializable
+data class SyncCategoryDto(
+    val uuid: String,
+    val name: String,
+    val kind: String,
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("deleted_at") val deletedAt: String? = null
+)
+
+@Serializable
+data class SyncTransactionDto(
+    val uuid: String,
+    val type: String,
+    val amount: String,
+    val currency: String,
+    @SerialName("rate_used") val rateUsed: String,
+    @SerialName("category_uuid") val categoryUuid: String? = null,
+    val note: String? = null,
+    @SerialName("occurred_at") val occurredAt: String,
+    @SerialName("updated_at") val updatedAt: String,
+    @SerialName("deleted_at") val deletedAt: String? = null
+)
+
+@Serializable
+data class SyncPushRequest(
+    val categories: List<SyncCategoryDto> = emptyList(),
+    val transactions: List<SyncTransactionDto> = emptyList()
+)
+
+@Serializable
+data class SyncPushResponse(
+    val ok: Boolean = false,
+    @SerialName("server_time") val serverTime: String? = null
+)
+
+@Serializable
+data class SyncPullResponse(
+    @SerialName("server_time") val serverTime: String? = null,
+    val categories: List<SyncCategoryDto> = emptyList(),
+    val transactions: List<SyncTransactionDto> = emptyList()
+)

@@ -3,7 +3,9 @@ package com.kuotix.app.data.repository
 import com.kuotix.app.core.database.ExchangeRateDao
 import com.kuotix.app.core.database.ExchangeRateEntity
 import com.kuotix.app.core.network.KuotixApi
+import com.kuotix.app.core.security.SessionStore
 import kotlinx.coroutines.flow.Flow
+import java.io.IOException
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -16,7 +18,8 @@ data class RatesSyncResult(
 @Singleton
 class RatesRepository @Inject constructor(
     private val api: KuotixApi,
-    private val dao: ExchangeRateDao
+    private val dao: ExchangeRateDao,
+    private val sessionStore: SessionStore
 ) {
     fun observeRates(): Flow<List<ExchangeRateEntity>> = dao.observeAll()
 
@@ -39,7 +42,6 @@ class RatesRepository @Inject constructor(
                         fetchedAt = it.fetchedAt
                     )
                 }
-                // Keep latest per currency/source (API already does, but be safe)
                 val latest = items.groupBy { it.currency + "|" + it.source }
                     .values.mapNotNull { g -> g.firstOrNull() }
                 if (latest.isNotEmpty()) {
@@ -47,11 +49,15 @@ class RatesRepository @Inject constructor(
                 }
                 RatesSyncResult(success = true)
             } else {
+                if (response.code() == 401) {
+                    sessionStore.clearSession()
+                    return RatesSyncResult(success = false, message = "Sesión expirada. Inicia sesión nuevamente.")
+                }
                 val cached = dao.getAll()
                 if (cached.isNotEmpty()) {
-                    RatesSyncResult(success = false, fromCache = true, message = "No se pudo actualizar. Mostrando última tasa guardada.")
+                    RatesSyncResult(success = false, fromCache = true, message = "No se pudo actualizar (${response.code()}). Mostrando última tasa guardada.")
                 } else {
-                    RatesSyncResult(success = false, message = "No se pudieron cargar las tasas.")
+                    RatesSyncResult(success = false, message = "No se pudieron cargar las tasas (${response.code()}).")
                 }
             }
         } catch (e: Exception) {
@@ -59,7 +65,8 @@ class RatesRepository @Inject constructor(
             if (cached.isNotEmpty()) {
                 RatesSyncResult(success = false, fromCache = true, message = "Sin conexión. Mostrando última tasa guardada.")
             } else {
-                RatesSyncResult(success = false, message = "Sin conexión y no hay tasas guardadas.")
+                val msg = if (e is IOException) "Sin conexión y no hay tasas guardadas." else "Error al cargar tasas: ${e.message ?: "desconocido"}"
+                RatesSyncResult(success = false, message = msg)
             }
         }
     }

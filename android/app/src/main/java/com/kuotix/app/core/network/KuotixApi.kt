@@ -4,6 +4,7 @@ import retrofit2.Response
 import retrofit2.http.Body
 import retrofit2.http.GET
 import retrofit2.http.POST
+import retrofit2.http.Query
 
 interface KuotixApi {
     @POST("auth/register")
@@ -23,4 +24,10 @@ interface KuotixApi {
 
     @POST("devices/heartbeat")
     suspend fun heartbeat(@Body request: Map<String, String?>): Response<AuthResponse>
+
+    @POST("sync/push")
+    suspend fun syncPush(@Body request: SyncPushRequest): Response<SyncPushResponse>
+
+    @GET("sync/pull")
+    suspend fun syncPull(@Query("since") since: String? = null): Response<SyncPullResponse>
 }
