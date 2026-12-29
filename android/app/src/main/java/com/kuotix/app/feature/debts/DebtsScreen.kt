@@ -168,7 +168,7 @@ private fun DebtCard(debt: DebtDto, onClick: () -> Unit, onPay: () -> Unit) {
         }
         Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
         Text(
-            "${debt.statusLabel ?: "Activa"} Â· ${debt.progressPaid}% pagado Â· Cuota ${debt.currentInstallmentNumber ?: 1}/${debt.installmentsCount}",
+            "${debt.statusLabel ?: "Activa"} · ${debt.progressPaid}% pagado · Cuota ${debt.currentInstallmentNumber ?: 1}/${debt.installmentsCount}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -192,13 +192,13 @@ private fun DebtDetailDialog(debt: DebtDto, onDismiss: () -> Unit, onPay: () -> 
                 Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
                 Text("Cuota: ${money(debt.installmentAmount, debt.currency)}")
                 Text(
-                    "InterÃ©s: ${debt.interestRatePercent ?: "0"}% Â· ${debt.interestType ?: "fijo"} Â· ${debt.rateBase ?: "anual"}",
+                    "Interés: ${debt.interestRatePercent ?: "0"}% · ${debt.interestType ?: "fijo"} · ${debt.rateBase ?: "anual"}",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text("Progreso: ${debt.progressPaid}%", style = MaterialTheme.typography.bodySmall)
                 debt.installments.forEach {
                     Text(
-                        "Cuota ${it.number}: ${money(it.amount, debt.currency)} Â· ${it.status}",
+                        "Cuota ${it.number}: ${money(it.amount, debt.currency)} · ${it.status}",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -312,7 +312,7 @@ private fun PayDebtDialog(
                 Text(debt.personName, style = MaterialTheme.typography.titleSmall)
                 Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
                 if (unpaid.isEmpty()) {
-                    Text("No hay cuotas pendientes. El saldo se abonarÃ¡ a la deuda.", style = MaterialTheme.typography.bodySmall)
+                    Text("No hay cuotas pendientes. El saldo se abonará a la deuda.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     unpaid.forEach {
                         FilterChip(

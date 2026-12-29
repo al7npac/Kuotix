@@ -12,7 +12,7 @@ Fase 7 (rediseño de temas) + migración completa a Supabase implementadas.
 - `supabase/migrations/` - esquema, RLS, RPCs, trabajos programados y webhook de releases
 - `supabase/functions/` - Edge Functions de referencia (`rates-refresh`, `release-webhook`); la operación actual usa RPC/pg_cron sin necesidad de desplegarlas
 - `docs/` - decisiones y OpenAPI
-- `.github/workflows/` - build/release
+- `.github/workflows/` - build/release y keep-alive de Supabase
 - `prompt/` - prompt fuente del producto
 - `backend/` - código Laravel legacy (solo referencia histórica; ya no es usado por la app ni por CI)
 
@@ -98,6 +98,8 @@ Secretos del repositorio:
 La app con flavor `github` consulta `app_configs` al abrir y al volver a primer plano (máximo cada 6 horas), muestra el diálogo con notas, permite silenciar 12 horas y fuerza la actualización si la versión instalada es menor que `min_version_code`. La descarga verifica SHA-256 antes de instalar con `PackageInstaller`.
 
 Release real publicado: `v1.0.0` (https://github.com/al7npac/Kuotix/releases/tag/v1.0.0), con APK firmado y SHA-256 verificado. Pendiente de verificación: instalación OTA real con versión superior y ejecución del webhook desde CI.
+
+`.github/workflows/supabase-keep-alive.yml` consulta la BD cada 2 días para evitar la pausa por inactividad del plan gratis (usa las mismas variables `KUOTIX_SUPABASE_URL`/`KUOTIX_SUPABASE_ANON_KEY`).
 
 ## Notas
 
