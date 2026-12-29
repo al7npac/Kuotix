@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.os.Build
 import android.net.Uri
+import androidx.core.content.FileProvider
 import android.provider.Settings
 import android.util.Log
 import com.kuotix.app.BuildConfig
@@ -170,11 +171,35 @@ class UpdateManager @Inject constructor(
 
     fun onInstallResult(status: Int, message: String?) {
         if (status == PackageInstaller.STATUS_SUCCESS) {
+            pendingFile?.delete()
             pendingFile = null
             _state.value = UpdateUiState.Idle
         } else {
             Log.e("UpdateManager", "PackageInstaller status=$status message=$message")
-            _state.value = UpdateUiState.Error("No se pudo instalar la actualización (código $status).")
+            val file = pendingFile
+            if (file != null && file.exists()) {
+                launchSystemInstaller(file)
+            } else {
+                _state.value = UpdateUiState.Error("No se pudo instalar la actualización (código $status).")
+            }
+        }
+    }
+
+    private fun launchSystemInstaller(file: File) {
+        val uri = FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file
+        )
+        val intent = Intent(Intent.ACTION_VIEW)
+            .setDataAndType(uri, "application/vnd.android.package-archive")
+            .addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_ACTIVITY_NEW_TASK)
+        try {
+            context.startActivity(intent)
+            _state.value = UpdateUiState.Idle
+        } catch (e: Exception) {
+            Log.e("UpdateManager", "No se pudo abrir el instalador del sistema", e)
+            _state.value = UpdateUiState.Error("No se pudo iniciar la instalación del APK.")
         }
     }
 
@@ -222,12 +247,10 @@ class UpdateManager @Inject constructor(
             val pendingIntent = PendingIntent.getBroadcast(context, 0, intent, flags)
             session.commit(pendingIntent.intentSender)
             committed = true
-            pendingFile = null
-            file.delete()
             _state.value = UpdateUiState.Idle
         } catch (e: Exception) {
             Log.e("UpdateManager", "No se pudo iniciar la instalación del APK", e)
-            _state.value = UpdateUiState.Error("No se pudo iniciar la instalación: ${e.javaClass.simpleName} ${e.message ?: ""}".trim())
+            launchSystemInstaller(file)
         } finally {
             if (!committed) runCatching { session.abandon() }
             runCatching { session.close() }
