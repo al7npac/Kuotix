@@ -1,8 +1,9 @@
-package com.kuotix.app.data.repository
+﻿package com.kuotix.app.data.repository
 
 import com.kuotix.app.core.database.ExchangeRateDao
 import com.kuotix.app.core.database.ExchangeRateEntity
-import com.kuotix.app.core.network.KuotixApi
+import com.kuotix.app.core.network.SupabaseRestApi
+import com.kuotix.app.core.network.apiErrorMessage
 import com.kuotix.app.core.security.SessionStore
 import kotlinx.coroutines.flow.Flow
 import java.io.IOException
@@ -17,7 +18,7 @@ data class RatesSyncResult(
 
 @Singleton
 class RatesRepository @Inject constructor(
-    private val api: KuotixApi,
+    private val api: SupabaseRestApi,
     private val dao: ExchangeRateDao,
     private val sessionStore: SessionStore
 ) {
@@ -27,10 +28,9 @@ class RatesRepository @Inject constructor(
 
     suspend fun refreshRates(): RatesSyncResult {
         return try {
-            val response = api.getRates()
+            val response = api.getExchangeRates()
             if (response.isSuccessful) {
-                val body = response.body()
-                val items = body?.rates.orEmpty().map {
+                val items = response.body().orEmpty().map {
                     ExchangeRateEntity(
                         currency = it.currency,
                         source = it.source,
@@ -57,7 +57,7 @@ class RatesRepository @Inject constructor(
                 if (cached.isNotEmpty()) {
                     RatesSyncResult(success = false, fromCache = true, message = "No se pudo actualizar (${response.code()}). Mostrando última tasa guardada.")
                 } else {
-                    RatesSyncResult(success = false, message = "No se pudieron cargar las tasas (${response.code()}).")
+                    RatesSyncResult(success = false, message = response.apiErrorMessage("No se pudieron cargar las tasas"))
                 }
             }
         } catch (e: Exception) {

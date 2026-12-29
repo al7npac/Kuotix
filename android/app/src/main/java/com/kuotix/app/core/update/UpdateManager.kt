@@ -1,4 +1,4 @@
-package com.kuotix.app.core.update
+﻿package com.kuotix.app.core.update
 
 import android.app.PendingIntent
 import android.content.Context
@@ -8,7 +8,7 @@ import android.net.Uri
 import android.provider.Settings
 import com.kuotix.app.BuildConfig
 import com.kuotix.app.core.network.AppVersionDto
-import com.kuotix.app.core.network.KuotixApi
+import com.kuotix.app.core.network.SupabaseRestApi
 import com.kuotix.app.core.network.apiErrorMessage
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -31,7 +31,7 @@ sealed interface UpdateUiState {
 @Singleton
 class UpdateManager @Inject constructor(
     @ApplicationContext private val context: Context,
-    private val api: KuotixApi,
+    private val api: SupabaseRestApi,
     private val store: UpdateStore
 ) {
     private val _state = MutableStateFlow<UpdateUiState>(UpdateUiState.Idle)
@@ -52,12 +52,22 @@ class UpdateManager @Inject constructor(
         _state.value = UpdateUiState.Checking
 
         try {
-            val response = api.getAppVersion()
-            val info = response.body()
-            if (!response.isSuccessful || info == null) {
+            val response = api.getAppConfigs()
+            val rows = response.body().orEmpty()
+            if (!response.isSuccessful || rows.isEmpty()) {
                 _state.value = UpdateUiState.Error(response.apiErrorMessage("No se pudo verificar la versión."))
                 return
             }
+            val map = rows.associate { it.key to it.value }
+            val info = AppVersionDto(
+                latestVersionName = map["latest_version_name"] ?: BuildConfig.VERSION_NAME,
+                latestVersionCode = map["latest_version_code"]?.toIntOrNull() ?: BuildConfig.VERSION_CODE,
+                minVersionCode = map["min_version_code"]?.toIntOrNull() ?: BuildConfig.VERSION_CODE,
+                releaseUrl = map["release_url"],
+                apkUrl = map["apk_url"],
+                apkSha256 = map["apk_sha256"],
+                notes = map["release_notes"]
+            )
 
             if (UpdateRules.isUpdateAvailable(info.latestVersionCode, info.minVersionCode, installedCode)) {
                 _state.value = UpdateUiState.Available(

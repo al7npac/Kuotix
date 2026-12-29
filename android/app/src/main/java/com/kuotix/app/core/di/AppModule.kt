@@ -1,4 +1,4 @@
-package com.kuotix.app.core.di
+﻿package com.kuotix.app.core.di
 
 import android.content.Context
 import androidx.room.Room
@@ -8,9 +8,10 @@ import com.kuotix.app.core.database.CategoryDao
 import com.kuotix.app.core.database.ExchangeRateDao
 import com.kuotix.app.core.database.KuotixDatabase
 import com.kuotix.app.core.database.TransactionDao
-import com.kuotix.app.core.network.AuthInterceptor
-import com.kuotix.app.core.network.KuotixApi
-import com.kuotix.app.core.network.resolveApiBaseUrl
+import com.kuotix.app.core.network.SupabaseAuthApi
+import com.kuotix.app.core.network.SupabaseAuthInterceptor
+import com.kuotix.app.core.network.SupabaseConfig
+import com.kuotix.app.core.network.SupabaseRestApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -21,6 +22,7 @@ import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.OkHttpClient
 import okhttp3.logging.HttpLoggingInterceptor
 import retrofit2.Retrofit
+import javax.inject.Named
 import javax.inject.Singleton
 
 @Module
@@ -36,7 +38,7 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(authInterceptor: AuthInterceptor): OkHttpClient {
+    fun provideOkHttpClient(authInterceptor: SupabaseAuthInterceptor): OkHttpClient {
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
         }
@@ -48,9 +50,10 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit {
+    @Named("supabaseRest")
+    fun provideRestRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit {
         return Retrofit.Builder()
-            .baseUrl(resolveApiBaseUrl())
+            .baseUrl(SupabaseConfig.restUrl + "/")
             .client(okHttpClient)
             .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
             .build()
@@ -58,7 +61,22 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideApi(retrofit: Retrofit): KuotixApi = retrofit.create(KuotixApi::class.java)
+    @Named("supabaseAuth")
+    fun provideAuthRetrofit(okHttpClient: OkHttpClient, json: Json): Retrofit {
+        return Retrofit.Builder()
+            .baseUrl(SupabaseConfig.authUrl + "/")
+            .client(okHttpClient)
+            .addConverterFactory(json.asConverterFactory("application/json".toMediaType()))
+            .build()
+    }
+
+    @Provides
+    @Singleton
+    fun provideRestApi(@Named("supabaseRest") retrofit: Retrofit): SupabaseRestApi = retrofit.create(SupabaseRestApi::class.java)
+
+    @Provides
+    @Singleton
+    fun provideAuthApi(@Named("supabaseAuth") retrofit: Retrofit): SupabaseAuthApi = retrofit.create(SupabaseAuthApi::class.java)
 
     @Provides
     @Singleton

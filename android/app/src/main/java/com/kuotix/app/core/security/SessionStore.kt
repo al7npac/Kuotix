@@ -1,4 +1,4 @@
-package com.kuotix.app.core.security
+﻿package com.kuotix.app.core.security
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -35,6 +35,9 @@ class SessionStore @Inject constructor(
     fun getToken(): String? = prefs.getString(KEY_TOKEN, null)
     fun setToken(token: String?) { prefs.edit().putString(KEY_TOKEN, token).apply() }
 
+    fun getUserId(): String? = prefs.getString(KEY_USER_ID, null)
+    fun setUserId(id: String?) { prefs.edit().putString(KEY_USER_ID, id).apply() }
+
     fun getRole(): String? = prefs.getString(KEY_ROLE, null)
     fun setRole(role: String?) { prefs.edit().putString(KEY_ROLE, role).apply() }
 
@@ -54,6 +57,7 @@ class SessionStore @Inject constructor(
             .remove(KEY_ROLE)
             .remove(KEY_USER_NAME)
             .remove(KEY_USER_EMAIL)
+            .remove(KEY_USER_ID)
             .putString(KEY_DEVICE_STATUS, "blocked")
             .putBoolean(KEY_DEVICE_BLOCKED, true)
             .apply()
@@ -61,9 +65,7 @@ class SessionStore @Inject constructor(
     }
 
     fun acknowledgeBlocked() {
-        prefs.edit()
-            .remove(KEY_DEVICE_BLOCKED)
-            .apply()
+        prefs.edit().remove(KEY_DEVICE_BLOCKED).apply()
         _blocked.value = false
     }
 
@@ -84,6 +86,7 @@ class SessionStore @Inject constructor(
             .remove(KEY_ROLE)
             .remove(KEY_USER_NAME)
             .remove(KEY_USER_EMAIL)
+            .remove(KEY_USER_ID)
             .remove(KEY_DEVICE_STATUS)
             .remove(KEY_DEVICE_BLOCKED)
             .apply()
@@ -95,6 +98,7 @@ class SessionStore @Inject constructor(
         private const val KEY_ROLE = "user_role"
         private const val KEY_USER_NAME = "user_name"
         private const val KEY_USER_EMAIL = "user_email"
+        private const val KEY_USER_ID = "user_id"
         private const val KEY_DEVICE_UUID = "device_uuid"
         private const val KEY_DEVICE_STATUS = "device_status"
         private const val KEY_DEVICE_BLOCKED = "device_blocked"

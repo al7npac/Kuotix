@@ -1,4 +1,4 @@
-package com.kuotix.app.feature.admin
+﻿package com.kuotix.app.feature.admin
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
@@ -15,7 +15,7 @@ import javax.inject.Inject
 data class AdminUiState(
     val loading: Boolean = false,
     val users: List<AdminUserDto> = emptyList(),
-    val selectedUserId: Long? = null,
+    val selectedUserId: String? = null,
     val devices: List<DeviceDto> = emptyList(),
     val message: String? = null,
     val error: String? = null
@@ -41,12 +41,12 @@ class AdminViewModel @Inject constructor(
         }
     }
 
-    fun selectUser(userId: Long) {
+    fun selectUser(userId: String) {
         _uiState.value = _uiState.value.copy(selectedUserId = userId)
         loadDevices(userId)
     }
 
-    fun loadDevices(userId: Long, showLoading: Boolean = true) {
+    fun loadDevices(userId: String, showLoading: Boolean = true) {
         viewModelScope.launch {
             if (showLoading) _uiState.value = _uiState.value.copy(loading = true, error = null)
             val result = repo.listDevices(userId)

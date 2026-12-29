@@ -1,15 +1,16 @@
-package com.kuotix.app.data.repository
+﻿package com.kuotix.app.data.repository
 
 import android.content.Context
 import com.kuotix.app.core.database.CategoryDao
 import com.kuotix.app.core.database.CategoryEntity
 import com.kuotix.app.core.database.TransactionDao
 import com.kuotix.app.core.database.TransactionEntity
-import com.kuotix.app.core.network.KuotixApi
-import com.kuotix.app.core.network.apiErrorMessage
+import com.kuotix.app.core.network.SupabaseRestApi
 import com.kuotix.app.core.network.SyncCategoryDto
-import com.kuotix.app.core.network.SyncPushRequest
+import com.kuotix.app.core.network.SyncPullRpcArgs
+import com.kuotix.app.core.network.SyncPushRpcArgs
 import com.kuotix.app.core.network.SyncTransactionDto
+import com.kuotix.app.core.network.apiErrorMessage
 import com.kuotix.app.core.security.SessionStore
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
@@ -23,7 +24,7 @@ import javax.inject.Singleton
 
 @Singleton
 class TransactionsRepository @Inject constructor(
-    private val api: KuotixApi,
+    private val api: SupabaseRestApi,
     private val categoryDao: CategoryDao,
     private val transactionDao: TransactionDao,
     private val sessionStore: SessionStore,
@@ -86,11 +87,11 @@ class TransactionsRepository @Inject constructor(
             val pendingTx = transactionDao.getPendingSync()
 
             if (pendingCategories.isNotEmpty() || pendingTx.isNotEmpty()) {
-                val req = SyncPushRequest(
-                    categories = pendingCategories.map {
+                val req = SyncPushRpcArgs(
+                    pCategories = pendingCategories.map {
                         SyncCategoryDto(it.uuid, it.name, it.kind, it.updatedAt, it.deletedAt)
                     },
-                    transactions = pendingTx.map {
+                    pTransactions = pendingTx.map {
                         SyncTransactionDto(it.uuid, it.type, it.amount, it.currency, it.rateUsed, it.categoryUuid, it.note, it.occurredAt, it.updatedAt, it.deletedAt)
                     }
                 )
@@ -100,12 +101,12 @@ class TransactionsRepository @Inject constructor(
                     if (pendingTx.isNotEmpty()) transactionDao.markSynced(pendingTx.map { it.uuid })
                 } else {
                     if (pushResp.code() == 401) sessionStore.clearSession()
-                    return Result.failure(RuntimeException("Push failed (${pushResp.code()})"))
+                    return Result.failure(RuntimeException(pushResp.apiErrorMessage("No se pudo enviar la sincronización")))
                 }
             }
 
             val since = getLastSyncAt()
-            val pullResp = api.syncPull(since)
+            val pullResp = api.syncPull(SyncPullRpcArgs(pSince = since))
             if (pullResp.isSuccessful) {
                 val body = pullResp.body()
                 if (body != null) {
@@ -115,7 +116,6 @@ class TransactionsRepository @Inject constructor(
                     val txs = body.transactions.map {
                         TransactionEntity(it.uuid, it.type, it.amount, it.currency, it.rateUsed, it.categoryUuid, it.note, it.occurredAt, it.updatedAt, it.deletedAt, pendingSync = false)
                     }
-                    // merge with conflict rule: latest updatedAt wins; don't overwrite local pending changes
                     cats.forEach { remote ->
                         val local = categoryDao.getByUuid(remote.uuid)
                         if (local == null || (!local.pendingSync && (local.updatedAt <= remote.updatedAt))) {
@@ -132,7 +132,7 @@ class TransactionsRepository @Inject constructor(
                 }
                 Result.success(Unit)
             } else {
-                Result.failure(RuntimeException("Pull failed: ${pullResp.code()}"))
+                Result.failure(RuntimeException(pullResp.apiErrorMessage("No se pudo obtener cambios del servidor")))
             }
         } catch (e: IOException) {
             Result.failure(RuntimeException("Sin conexión", e))

@@ -1,4 +1,4 @@
-package com.kuotix.app.feature.debts
+﻿package com.kuotix.app.feature.debts
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -168,7 +168,7 @@ private fun DebtCard(debt: DebtDto, onClick: () -> Unit, onPay: () -> Unit) {
         }
         Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
         Text(
-            "${debt.statusLabel ?: "Activa"} · ${debt.progressPaid}% pagado · Cuota ${debt.currentInstallmentNumber ?: 1}/${debt.installmentsCount}",
+            "${debt.statusLabel ?: "Activa"} Â· ${debt.progressPaid}% pagado Â· Cuota ${debt.currentInstallmentNumber ?: 1}/${debt.installmentsCount}",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant
         )
@@ -192,13 +192,13 @@ private fun DebtDetailDialog(debt: DebtDto, onDismiss: () -> Unit, onPay: () -> 
                 Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
                 Text("Cuota: ${money(debt.installmentAmount, debt.currency)}")
                 Text(
-                    "Interés: ${debt.interestRatePercent ?: "0"}% · ${debt.interestType ?: "fijo"} · ${debt.rateBase ?: "anual"}",
+                    "InterÃ©s: ${debt.interestRatePercent ?: "0"}% Â· ${debt.interestType ?: "fijo"} Â· ${debt.rateBase ?: "anual"}",
                     style = MaterialTheme.typography.bodySmall
                 )
                 Text("Progreso: ${debt.progressPaid}%", style = MaterialTheme.typography.bodySmall)
                 debt.installments.forEach {
                     Text(
-                        "Cuota ${it.number}: ${money(it.amount, debt.currency)} · ${it.status}",
+                        "Cuota ${it.number}: ${money(it.amount, debt.currency)} Â· ${it.status}",
                         style = MaterialTheme.typography.bodySmall
                     )
                 }
@@ -214,14 +214,15 @@ private fun CreateDebtDialog(
     onDismiss: () -> Unit,
     onSave: (CreateDebtRequest) -> Unit
 ) {
-    var direction by remember { mutableStateOf("owe") }
+    var direction by remember { mutableStateOf("owed_by_me") }
     var personName by remember { mutableStateOf("") }
     var principal by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("USD") }
     var interestRate by remember { mutableStateOf("0") }
-    var interestType by remember { mutableStateOf("fixed") }
+    var interestType by remember { mutableStateOf("fixed_balance") }
     var rateBase by remember { mutableStateOf("annual") }
     var installmentsCount by remember { mutableStateOf("12") }
+    var periodicity by remember { mutableStateOf("monthly") }
     var notes by remember { mutableStateOf("") }
     val startDate = LocalDate.now().toString()
 
@@ -234,8 +235,8 @@ private fun CreateDebtDialog(
                 verticalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = direction == "owe", onClick = { direction = "owe" }, label = { Text("Debo") })
-                    FilterChip(selected = direction == "owed", onClick = { direction = "owed" }, label = { Text("Me deben") })
+                    FilterChip(selected = direction == "owed_by_me", onClick = { direction = "owed_by_me" }, label = { Text("Debo") })
+                    FilterChip(selected = direction == "owed_to_me", onClick = { direction = "owed_to_me" }, label = { Text("Me deben") })
                 }
                 OutlinedTextField(value = personName, onValueChange = { personName = it }, label = { Text("Persona") }, singleLine = true, modifier = Modifier.fillMaxWidth())
                 OutlinedTextField(value = principal, onValueChange = { principal = it }, label = { Text("Monto principal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -244,8 +245,18 @@ private fun CreateDebtDialog(
                 }
                 OutlinedTextField(value = interestRate, onValueChange = { interestRate = it }, label = { Text("Tasa de interés (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("fixed" to "Fija", "compound" to "Compuesta").forEach { (value, label) ->
+                    listOf("fixed_balance" to "Fija (saldo)", "simple" to "Simple", "none" to "Sin interés").forEach { (value, label) ->
                         FilterChip(selected = interestType == value, onClick = { interestType = value }, label = { Text(label) })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("annual" to "Anual", "monthly" to "Mensual").forEach { (value, label) ->
+                        FilterChip(selected = rateBase == value, onClick = { rateBase = value }, label = { Text(label) })
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("monthly" to "Mensual", "biweekly" to "Quincenal", "weekly" to "Semanal").forEach { (value, label) ->
+                        FilterChip(selected = periodicity == value, onClick = { periodicity = value }, label = { Text(label) })
                     }
                 }
                 OutlinedTextField(value = installmentsCount, onValueChange = { installmentsCount = it }, label = { Text("Número de cuotas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
@@ -261,11 +272,11 @@ private fun CreateDebtDialog(
                             personName = personName,
                             principalAmount = principal,
                             currency = currency,
-                            interestRatePercent = interestRate,
+                            interestRatePercent = if (interestType == "none") "0" else interestRate,
                             rateBase = rateBase,
                             interestType = interestType,
                             installmentsCount = installmentsCount.toIntOrNull() ?: 12,
-                            periodicity = "monthly",
+                            periodicity = periodicity,
                             startDate = startDate,
                             notes = notes.ifBlank { null }
                         )
@@ -301,7 +312,7 @@ private fun PayDebtDialog(
                 Text(debt.personName, style = MaterialTheme.typography.titleSmall)
                 Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
                 if (unpaid.isEmpty()) {
-                    Text("No hay cuotas pendientes. El saldo se abonará a la deuda.", style = MaterialTheme.typography.bodySmall)
+                    Text("No hay cuotas pendientes. El saldo se abonarÃ¡ a la deuda.", style = MaterialTheme.typography.bodySmall)
                 } else {
                     unpaid.forEach {
                         FilterChip(
@@ -338,3 +349,4 @@ private fun money(value: String?, currency: String): String {
     }
     return "$currency ${nf.format(amount.setScale(2, RoundingMode.HALF_UP))}"
 }
+

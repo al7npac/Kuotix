@@ -1,4 +1,4 @@
-package com.kuotix.app.core.network
+﻿package com.kuotix.app.core.network
 
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -6,17 +6,15 @@ import kotlinx.serialization.Serializable
 @Serializable
 data class ApiErrorResponse(
     val message: String? = null,
-    val code: String? = null
-)
-
-@Serializable
-data class AuthRequestDevice(
-    @SerialName("device_uuid") val deviceUuid: String,
-    @SerialName("device_name") val deviceName: String? = null,
-    @SerialName("device_model") val deviceModel: String? = null,
-    @SerialName("android_version") val androidVersion: String? = null,
-    @SerialName("app_version") val appVersion: String? = null
-)
+    val code: String? = null,
+    val error: String? = null,
+    @SerialName("error_description") val errorDescription: String? = null,
+    val msg: String? = null,
+    val details: String? = null,
+    val hint: String? = null
+) {
+    fun bestMessage(): String? = message ?: errorDescription ?: msg ?: error ?: details
+}
 
 @Serializable
 data class RegisterRequest(
@@ -44,10 +42,10 @@ data class LoginRequest(
 
 @Serializable
 data class UserDto(
-    val id: Long,
-    val name: String,
-    val email: String,
-    val role: String
+    val id: String,
+    val name: String = "",
+    val email: String = "",
+    val role: String = "user"
 )
 
 @Serializable
@@ -55,7 +53,7 @@ data class DeviceDto(
     val id: Long? = null,
     val uuid: String? = null,
     @SerialName("device_uuid") val deviceUuid: String? = null,
-    @SerialName("user_id") val userId: Long? = null,
+    @SerialName("user_id") val userId: String? = null,
     val name: String? = null,
     val model: String? = null,
     @SerialName("android_version") val androidVersion: String? = null,
@@ -67,21 +65,18 @@ data class DeviceDto(
 
 @Serializable
 data class AdminUserDto(
-    val id: Long,
-    val name: String,
-    val email: String,
-    val role: String
+    val id: String,
+    val name: String = "",
+    val email: String = "",
+    val role: String = "user"
 )
 
 @Serializable
 data class AdminUsersResponse(val users: List<AdminUserDto> = emptyList())
-
 @Serializable
 data class AdminDevicesResponse(val devices: List<DeviceDto> = emptyList())
-
 @Serializable
 data class BlockDeviceRequest(val reason: String? = null)
-
 @Serializable
 data class AdminDeviceResponse(val device: DeviceDto)
 
@@ -118,9 +113,8 @@ data class RateDto(
 )
 
 @Serializable
-data class RatesResponse(
-    val rates: List<RateDto> = emptyList()
-)
+data class RatesResponse(val rates: List<RateDto> = emptyList())
+
 @Serializable
 data class SyncCategoryDto(
     val uuid: String,
@@ -162,6 +156,7 @@ data class SyncPullResponse(
     val categories: List<SyncCategoryDto> = emptyList(),
     val transactions: List<SyncTransactionDto> = emptyList()
 )
+
 @Serializable
 data class DebtInstallmentDto(
     val uuid: String,
@@ -216,7 +211,6 @@ data class DebtDto(
 
 @Serializable
 data class DebtsResponse(val debts: List<DebtDto> = emptyList())
-
 @Serializable
 data class DebtResponse(val debt: DebtDto)
 
