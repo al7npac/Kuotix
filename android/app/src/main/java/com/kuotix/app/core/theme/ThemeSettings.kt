@@ -6,14 +6,7 @@ enum class ThemeMode {
     DARK
 }
 
-enum class ThemePalette {
-    KUOTIX,
-    MENTA,
-    VIOLETA,
-    AMBAR
-}
-
 data class ThemeSettings(
     val mode: ThemeMode = ThemeMode.SYSTEM,
-    val palette: ThemePalette = ThemePalette.KUOTIX
+    val privacy: Boolean = false
 )

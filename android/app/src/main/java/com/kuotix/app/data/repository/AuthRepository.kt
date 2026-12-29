@@ -2,8 +2,6 @@
 
 import android.os.Build
 import com.kuotix.app.BuildConfig
-import com.kuotix.app.core.network.AdminListDevicesArgs
-import com.kuotix.app.core.network.AdminSetDeviceStatusArgs
 import com.kuotix.app.core.network.RegisterDeviceRpcArgs
 import com.kuotix.app.core.network.SupabaseAuthApi
 import com.kuotix.app.core.network.SupabaseAuthRequest
@@ -33,7 +31,7 @@ class AuthRepository @Inject constructor(
 
     fun acknowledgeBlocked() = sessionStore.acknowledgeBlocked()
 
-    fun hasSession(): Boolean = !sessionStore.getToken().isNullOrBlank() && sessionStore.getDeviceStatus() == "active" && !sessionStore.blocked.value
+    fun hasSession(): Boolean = sessionStore.hasSession()
     fun getRole(): String = sessionStore.getRole() ?: "user"
     fun getUserName(): String = sessionStore.getUserName() ?: ""
     fun getUserEmail(): String = sessionStore.getUserEmail() ?: ""
@@ -49,7 +47,7 @@ class AuthRepository @Inject constructor(
             val body = response.body()
             val token = body?.accessToken ?: return AuthResult(false, message = body?.errorDescription ?: "No se recibió token de sesión.")
             val user = body.user ?: return AuthResult(false, message = "No se recibió el usuario.")
-            sessionStore.setToken(token)
+            sessionStore.setTokens(token, body.refreshToken)
             sessionStore.setUserId(user.id)
             sessionStore.setUser(user.userMetadata?.name ?: email.substringBefore('@'), user.email ?: email)
 
@@ -57,8 +55,9 @@ class AuthRepository @Inject constructor(
             sessionStore.setRole(profile?.role ?: "user")
             if (profile?.name?.isNotBlank() == true) sessionStore.setUser(profile.name, profile.email)
 
-            registerDevice(user.id)
+            registerDevice()
         } catch (e: Exception) {
+            sessionStore.clearSession()
             AuthResult(false, message = "No se pudo conectar a Supabase. Verifica tu conexión.")
         }
     }
@@ -82,16 +81,17 @@ class AuthRepository @Inject constructor(
             if (token.isNullOrBlank() || user == null) {
                 return AuthResult(
                     success = false,
-                    message = "Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión (o desactiva confirmación de correo en Supabase para desarrollo)."
+                    message = "Cuenta creada. Revisa tu correo para confirmar y luego inicia sesión."
                 )
             }
-            sessionStore.setToken(token)
+            sessionStore.setTokens(token, body.refreshToken)
             sessionStore.setUserId(user.id)
             sessionStore.setUser(name.trim(), user.email ?: email.trim())
             val profile = fetchProfile(user.id)
             sessionStore.setRole(profile?.role ?: "user")
-            registerDevice(user.id)
+            registerDevice()
         } catch (e: Exception) {
+            sessionStore.clearSession()
             AuthResult(false, message = "No se pudo conectar a Supabase. Verifica tu conexión.")
         }
     }
@@ -103,7 +103,7 @@ class AuthRepository @Inject constructor(
         } catch (_: Exception) { null }
     }
 
-    private suspend fun registerDevice(userId: String): AuthResult {
+    private suspend fun registerDevice(): AuthResult {
         return try {
             val resp = restApi.registerDevice(
                 RegisterDeviceRpcArgs(
@@ -117,16 +117,15 @@ class AuthRepository @Inject constructor(
             if (!resp.isSuccessful) {
                 val msg = resp.apiErrorMessage("No se pudo registrar el dispositivo")
                 val raw = (try { resp.errorBody()?.string() } catch (_: Exception) { null }) ?: ""
-                if (raw.contains("device_limit_reached", true)) {
-                    sessionStore.clearSession()
-                    return AuthResult(false, message = "Se alcanzó el límite de dispositivos para esta cuenta.")
-                }
-                if (raw.contains("device_belongs_to_other_user", true)) {
-                    sessionStore.clearSession()
-                    return AuthResult(false, message = "Este dispositivo está asociado a otra cuenta.")
-                }
                 sessionStore.clearSession()
-                return AuthResult(false, message = msg)
+                return AuthResult(
+                    false,
+                    message = when {
+                        raw.contains("device_limit_reached", true) -> "Se alcanzó el límite de dispositivos para esta cuenta."
+                        raw.contains("device_belongs_to_other_user", true) -> "Este dispositivo está asociado a otra cuenta."
+                        else -> msg
+                    }
+                )
             }
             val device = resp.body()
             val status = device?.status ?: "pending"
@@ -138,8 +137,7 @@ class AuthRepository @Inject constructor(
                     AuthResult(false, message = "Este dispositivo fue bloqueado. Contacta al dueño.", code = "device_blocked", blocked = true)
                 }
                 else -> {
-                    // pending
-                    sessionStore.setToken(null)
+                    sessionStore.setTokens(null, null)
                     AuthResult(false, message = "Este dispositivo está pendiente de aprobación por el dueño.", code = "device_pending", pendingApproval = true)
                 }
             }

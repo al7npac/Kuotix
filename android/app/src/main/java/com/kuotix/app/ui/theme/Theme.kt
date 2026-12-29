@@ -5,8 +5,13 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.material3.lightColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.Color
 import com.kuotix.app.core.theme.ThemeRules
 import com.kuotix.app.core.theme.ThemeSettings
+
+val LocalKuotixPalette = staticCompositionLocalOf { kuotixPalette(false) }
 
 @Composable
 fun KuotixTheme(
@@ -14,75 +19,77 @@ fun KuotixTheme(
     content: @Composable () -> Unit
 ) {
     val darkTheme = ThemeRules.useDarkTheme(settings.mode, isSystemInDarkTheme())
-    val colors = settings.palette.colors(darkTheme)
+    val p = kuotixPalette(darkTheme)
 
     val colorScheme = if (darkTheme) {
         darkColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            primaryContainer = colors.primaryContainer,
-            onPrimaryContainer = colors.onPrimaryContainer,
-            secondary = colors.secondary,
-            onSecondary = colors.onSecondary,
-            secondaryContainer = colors.secondaryContainer,
-            onSecondaryContainer = colors.onSecondaryContainer,
-            tertiary = colors.tertiary,
-            onTertiary = colors.onTertiary,
-            tertiaryContainer = colors.tertiaryContainer,
-            onTertiaryContainer = colors.onTertiaryContainer,
-            background = colors.background,
-            onBackground = colors.onBackground,
-            surface = colors.surface,
-            onSurface = colors.onSurface,
-            surfaceVariant = colors.surfaceVariant,
-            onSurfaceVariant = colors.onSurfaceVariant,
-            error = colors.error,
-            onError = colors.onError,
-            errorContainer = colors.errorContainer,
-            onErrorContainer = colors.onErrorContainer,
-            outline = colors.outline,
-            outlineVariant = colors.outlineVariant,
-            inverseSurface = colors.onSurface,
-            inverseOnSurface = colors.surface,
-            inversePrimary = colors.primary,
-            scrim = colors.scrim
+            primary = p.accent,
+            onPrimary = p.onAccent,
+            primaryContainer = p.accentSoft,
+            onPrimaryContainer = p.accent,
+            secondary = p.warning,
+            onSecondary = p.onBackground,
+            secondaryContainer = p.warningSoft,
+            onSecondaryContainer = p.warning,
+            tertiary = p.muted,
+            onTertiary = p.onBackground,
+            tertiaryContainer = p.surface,
+            onTertiaryContainer = p.onBackground,
+            background = p.background,
+            onBackground = p.onBackground,
+            surface = p.surface,
+            onSurface = p.onBackground,
+            surfaceVariant = p.surface,
+            onSurfaceVariant = p.muted,
+            error = p.danger,
+            onError = p.onAccent,
+            errorContainer = p.dangerSoft,
+            onErrorContainer = p.danger,
+            outline = p.border,
+            outlineVariant = p.border,
+            inverseSurface = p.onBackground,
+            inverseOnSurface = p.background,
+            inversePrimary = p.accent,
+            scrim = Color.Black
         )
     } else {
         lightColorScheme(
-            primary = colors.primary,
-            onPrimary = colors.onPrimary,
-            primaryContainer = colors.primaryContainer,
-            onPrimaryContainer = colors.onPrimaryContainer,
-            secondary = colors.secondary,
-            onSecondary = colors.onSecondary,
-            secondaryContainer = colors.secondaryContainer,
-            onSecondaryContainer = colors.onSecondaryContainer,
-            tertiary = colors.tertiary,
-            onTertiary = colors.onTertiary,
-            tertiaryContainer = colors.tertiaryContainer,
-            onTertiaryContainer = colors.onTertiaryContainer,
-            background = colors.background,
-            onBackground = colors.onBackground,
-            surface = colors.surface,
-            onSurface = colors.onSurface,
-            surfaceVariant = colors.surfaceVariant,
-            onSurfaceVariant = colors.onSurfaceVariant,
-            error = colors.error,
-            onError = colors.onError,
-            errorContainer = colors.errorContainer,
-            onErrorContainer = colors.onErrorContainer,
-            outline = colors.outline,
-            outlineVariant = colors.outlineVariant,
-            inverseSurface = colors.onSurface,
-            inverseOnSurface = colors.surface,
-            inversePrimary = colors.primary,
-            scrim = colors.scrim
+            primary = p.accent,
+            onPrimary = p.onAccent,
+            primaryContainer = p.accentSoft,
+            onPrimaryContainer = p.accent,
+            secondary = p.warning,
+            onSecondary = p.onBackground,
+            secondaryContainer = p.warningSoft,
+            onSecondaryContainer = p.warning,
+            tertiary = p.muted,
+            onTertiary = p.onBackground,
+            tertiaryContainer = p.surface,
+            onTertiaryContainer = p.onBackground,
+            background = p.background,
+            onBackground = p.onBackground,
+            surface = p.surface,
+            onSurface = p.onBackground,
+            surfaceVariant = p.surface,
+            onSurfaceVariant = p.muted,
+            error = p.danger,
+            onError = p.onAccent,
+            errorContainer = p.dangerSoft,
+            onErrorContainer = p.danger,
+            outline = p.border,
+            outlineVariant = p.border,
+            inverseSurface = p.onBackground,
+            inverseOnSurface = p.background,
+            inversePrimary = p.accent,
+            scrim = Color.Black
         )
     }
 
-    MaterialTheme(
-        colorScheme = colorScheme,
-        typography = Typography,
-        content = content
-    )
+    CompositionLocalProvider(LocalKuotixPalette provides p) {
+        MaterialTheme(
+            colorScheme = colorScheme,
+            typography = Typography,
+            content = content
+        )
+    }
 }

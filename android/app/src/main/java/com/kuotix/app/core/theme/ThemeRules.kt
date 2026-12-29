@@ -10,8 +10,4 @@ object ThemeRules {
     fun parseMode(value: String?): ThemeMode = runCatching {
         ThemeMode.valueOf(value?.trim()?.uppercase().orEmpty())
     }.getOrDefault(ThemeMode.SYSTEM)
-
-    fun parsePalette(value: String?): ThemePalette = runCatching {
-        ThemePalette.valueOf(value?.trim()?.uppercase().orEmpty())
-    }.getOrDefault(ThemePalette.KUOTIX)
 }

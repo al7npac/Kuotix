@@ -24,12 +24,4 @@ class ThemeRulesTest {
         assertEquals(ThemeMode.SYSTEM, ThemeRules.parseMode("unknown"))
         assertEquals(ThemeMode.SYSTEM, ThemeRules.parseMode(null))
     }
-
-    @Test
-    fun parse_palette_is_case_insensitive_and_falls_back_to_kuotix() {
-        assertEquals(ThemePalette.MENTA, ThemeRules.parsePalette(" menta "))
-        assertEquals(ThemePalette.VIOLETA, ThemeRules.parsePalette("VIOLETA"))
-        assertEquals(ThemePalette.AMBAR, ThemeRules.parsePalette("AMBAR"))
-        assertEquals(ThemePalette.KUOTIX, ThemeRules.parsePalette("unknown"))
-    }
 }

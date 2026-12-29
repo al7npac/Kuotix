@@ -1,0 +1,70 @@
+Construye una aplicación web interactiva mobile-first llamada "FinanzasVE" en un solo archivo (o estructura modular equivalente si se integra a un proyecto existente) para finanzas personales multimoneda en Venezuela, con control de cuotas BNPL (Cashea, Krece, Ubi), préstamos, sueldos fijos, conversor de tasas, aviso de actualización no flotante y vista de configuración.
+
+REQUISITOS VISUALES Y DE LAYOUT:
+- Estilo minimalista con regla 60-30-10: fondo claro #F8FAFC (oscuro #0F172A), tarjetas #FFFFFF (oscuro #1E293B), acento principal verde esmeralda #10B981, alertas/vencimientos #F59E0B, gastos/riesgo #EF4444.
+- En escritorio, centrar dentro de un marco tipo móvil (ej. max-w-[430px] / 9:19.5) con sombra suave; en móvil, ocupar pantalla completa.
+- Persistencia local (localStorage) para saldo, movimientos, deudas/cuotas, préstamos, sueldos fijos, tasas, preferencias de usuario y estado del aviso de actualización (disponible, descartado, versión instalada, expandido/contraído).
+
+HEADER SUPERIOR FIJO (presente en todas las vistas):
+- Izquierda: saludo personalizado con el nombre del usuario (por defecto "Hola, Alan") o título de la vista secundaria cuando corresponda.
+- Derecha: botón de notificaciones/alertas (con badge numérico de vencimientos próximos) y botón de engranaje (⚙️) que abre la vista "Configuración".
+
+AVISO DE ACTUALIZACIÓN NO FLOTANTE — PATRÓN 4: EXPANDABLE CHANGELOG STRIP / ACCORDION NOTICE:
+- Prohibido usar toast, snackbar, modal flotante o overlay encima del contenido.
+- Ubicación exacta: en el flujo normal del documento, inmediatamente debajo del Header Superior Fijo y por encima del contenedor principal de la vista activa (empujando el contenido hacia abajo; visible en todas las vistas mientras `updateAvailable === true` y `!updateDismissed`).
+- Estructura y comportamiento:
+  - Franja compacta integrada en la tarjeta/barra superior (sin sombra flotante), con versión actual vs. nueva (ej. `v1.4.2 -> v1.5.0`), badge `ACTUALIZACIÓN` y botón acordeón (`Ver cambios` / chevron) para expandir o contraer.
+  - Al expandir (acordeón): despliega en flujo un listado breve de novedades (ej. mejoras en cuotas Cashea/Krece/Ubi, sincronización de tasas, correcciones de saldo) y dos acciones integradas: "Actualizar ahora" y "Ocultar" (persiste el descarte en localStorage).
+  - Al pulsar "Actualizar ahora": muestra una barra de progreso lineal integrada dentro de la misma franja (sin bloquear la app), simula la descarga/aplicación y, al completar, actualiza la versión mostrada y colapsa/oculta el aviso.
+  - Respaldo secundario en Configuración (`settings`): fila/sección de "Versión y actualizaciones" para comprobar de nuevo, reabrir el acordeón si fue descartado o simular una nueva versión disponible.
+
+BARRA DE NAVEGACIÓN INFERIOR FIJA (4 pestañas):
+1. Inicio (`home`)
+2. Movimientos (`movements`)
+3. Conversor (`converter`)
+4. Deudas (`debts`)
+
+ESPECIFICACIÓN POR PANTALLA Y UBICACIÓN:
+
+1. INICIO (`home`):
+- Tarjeta de Saldo Consolidado: muestra balance total en USD y equivalente aproximado en VES (según tasa activa). Incluye botón para ocultar/mostrar montos (👁️) y 3 acciones rápidas: "+ Ingreso", "- Gasto" y "Préstamo".
+- Tarjeta de Sueldo Fijo: lista/muestra el sueldo fijo activo (frecuencia: semanal, quincenal o mensual, monto y día/referencia de cobro). Incluye botón "Cobrar ahora" (suma el monto al saldo, crea un movimiento de ingreso y actualiza el registro de cobro) y enlace/botón para añadir o editar sueldos (lleva a Configuración o abre modal).
+- Tarjeta de Próximos Vencimientos (próximos 7 días): cuotas de Cashea, Krece, Ubi y vencimientos de préstamos ordenados por cercanía, con acceso rápido a pagar/revisar.
+- Resumen del Mes: ingresos vs. gastos del mes actual con barra proporcional y cálculo de disponible neto.
+- Tip Financiero / Apartado Inteligente: calcula el monto comprometido en cuotas cercanas y sugiere apartarlo en USD.
+
+2. MOVIMIENTOS (`movements`):
+- Barra superior con buscador por texto y filtros rápidos: "Todos", "Ingresos", "Gastos" (más filtro por mes o moneda si aplica).
+- Listado cronológico agrupado por fecha (ej. Hoy, Ayer) con ícono de categoría, título, método/cuenta (ej. Banesco, Binance, Efectivo), monto en USD y equivalente en Bs guardado al momento del registro.
+- Botón flotante o acción "+ Agregar" para registrar ingresos/gastos manuales.
+
+3. CONVERSOR (`converter`):
+- Tarjeta de Tasas de Referencia editables: BCV (Oficial), Paralelo/Promedio, Euro (BCV) y cálculo automático de brecha cambiaria (%).
+- Calculadora Bidireccional: cambiar entre USD y VES (y selector de tasa a aplicar), botón invertir (⇅), comparativa de pago (equivalente en Bs y en USD calle) y botones "Copiar resultado" y "Guardar como gasto".
+
+4. DEUDAS (`debts`):
+- Resumen superior: total comprometido, próximo pago grande y Semáforo de Endeudamiento (% de ingresos comprometidos: verde 0-20%, amarillo 21-35%, rojo >35%).
+- Filtros por plataforma/tipo: "Todos", "Cashea", "Krece", "Ubi", "Préstamos".
+- Tarjetas de compras a cuotas: muestra progreso de cuotas (ej. 2/3), monto de cuota, fecha de vencimiento, botón "Marcar como pagada" (descuenta del saldo, registra en Movimientos y avanza la cuota) y opción "Ver calendario".
+- Sección de Préstamos (recibidos / otorgados): estado, contraparte, saldo pendiente y abono/liquidación.
+- Bloque "Estrategia recomendada" + modal/acción para crear nueva compra a cuotas o préstamo.
+
+5. CONFIGURACIÓN (`settings`, accesible desde el ⚙️ del header):
+- Perfil: editar nombre de usuario y moneda principal de visualización (USD / VES).
+- Tasas por defecto: editar BCV, Paralelo, Euro y elegir qué tasa usa el saldo consolidado.
+- Apariencia: switch de modo claro / oscuro y toggle de privacidad de saldos.
+- Sueldos Fijos (CRUD): crear, editar, activar/desactivar y eliminar sueldos fijos con frecuencia (semanal, quincenal, mensual), monto, cuenta destino y día de cobro.
+- Versión y actualizaciones: muestra versión actual, botón para restaurar/simular el Expandable Changelog Strip si estaba oculto o ya actualizado.
+- Datos y mantenimiento: exportar/importar JSON (opcional) y botón "Restablecer datos de demo" con confirmación.
+
+MODALES / FLUJOS INTERACTIVOS REQUERIDOS:
+- Modal Ingreso / Gasto (monto, moneda de entrada, tasa usada, categoría, cuenta, nota).
+- Modal Préstamo (tipo: recibido "me prestaron" vs otorgado "yo presté", persona/entidad, monto, fecha de vencimiento, impacto inmediato en saldo y Movimientos).
+- Modal Nueva Compra BNPL (plataforma: Cashea/Krece/Ubi, artículo, total, inicial, cantidad de cuotas, frecuencia, primera fecha).
+
+REGLAS DE CONSISTENCIA DE ESTADO:
+- Al marcar una cuota como pagada: avanzar `cuotasPagadas`, restar del saldo y registrar el gasto en Movimientos en una sola actualización.
+- Préstamos: recibido sube caja/saldo y crea deuda en Deudas -> Préstamos; otorgado baja caja/saldo y queda como cuenta por cobrar.
+- Tasa histórica: guardar `rateUsed` en cada movimiento para no reescribir el historial al cambiar tasas.
+
+Implementa datos iniciales realistas de ejemplo para que todas las pantallas se vean pobladas al abrir, sin errores de consola y con transiciones limpias.

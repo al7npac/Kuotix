@@ -72,7 +72,9 @@ class UpdateManager @Inject constructor(
                 notes = map["release_notes"]
             )
 
-            if (UpdateRules.isUpdateAvailable(info.latestVersionCode, info.minVersionCode, installedCode)) {
+            if (UpdateRules.isUpdateAvailable(info.latestVersionCode, info.minVersionCode, installedCode) &&
+                !store.dismissedVersionCode().let { it >= info.latestVersionCode }
+            ) {
                 _state.value = UpdateUiState.Available(
                     info = info,
                     mandatory = UpdateRules.isMandatory(info.minVersionCode, installedCode)
@@ -91,8 +93,20 @@ class UpdateManager @Inject constructor(
     }
 
     suspend fun dismiss() {
+        val available = _state.value as? UpdateUiState.Available
+        if (available != null) store.setDismissedVersionCode(available.info.latestVersionCode)
+        store.setExpanded(false)
         _state.value = UpdateUiState.Idle
     }
+
+    suspend fun isDismissed(versionCode: Int): Boolean = store.dismissedVersionCode() >= versionCode
+    suspend fun reopen() {
+        store.setDismissedVersionCode(0)
+        checkIfNeeded(force = true)
+    }
+
+    suspend fun setExpanded(expanded: Boolean) = store.setExpanded(expanded)
+    suspend fun expanded(): Boolean = store.isExpanded()
 
     suspend fun retryCheck() {
         checkIfNeeded(force = true)

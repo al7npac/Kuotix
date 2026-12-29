@@ -1,13 +1,8 @@
 ﻿package com.kuotix.app.core.di
 
-import android.content.Context
-import androidx.room.Room
 import com.jakewharton.retrofit2.converter.kotlinx.serialization.asConverterFactory
 import com.kuotix.app.BuildConfig
-import com.kuotix.app.core.database.CategoryDao
-import com.kuotix.app.core.database.ExchangeRateDao
-import com.kuotix.app.core.database.KuotixDatabase
-import com.kuotix.app.core.database.TransactionDao
+import com.kuotix.app.core.network.DolarApi
 import com.kuotix.app.core.network.SupabaseAuthApi
 import com.kuotix.app.core.network.SupabaseAuthInterceptor
 import com.kuotix.app.core.network.SupabaseConfig
@@ -15,7 +10,6 @@ import com.kuotix.app.core.network.SupabaseRestApi
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
-import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import kotlinx.serialization.json.Json
 import okhttp3.MediaType.Companion.toMediaType
@@ -38,15 +32,20 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideOkHttpClient(authInterceptor: SupabaseAuthInterceptor): OkHttpClient {
+    @Named("plainClient")
+    fun providePlainOkHttpClient(): OkHttpClient {
         val logging = HttpLoggingInterceptor().apply {
             level = if (BuildConfig.DEBUG) HttpLoggingInterceptor.Level.BASIC else HttpLoggingInterceptor.Level.NONE
         }
-        return OkHttpClient.Builder()
-            .addInterceptor(authInterceptor)
-            .addInterceptor(logging)
-            .build()
+        return OkHttpClient.Builder().addInterceptor(logging).build()
     }
+
+    @Provides
+    @Singleton
+    fun provideOkHttpClient(
+        authInterceptor: SupabaseAuthInterceptor,
+        @Named("plainClient") plainClient: OkHttpClient
+    ): OkHttpClient = plainClient.newBuilder().addInterceptor(authInterceptor).build()
 
     @Provides
     @Singleton
@@ -72,26 +71,26 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideRestApi(@Named("supabaseRest") retrofit: Retrofit): SupabaseRestApi = retrofit.create(SupabaseRestApi::class.java)
-
-    @Provides
-    @Singleton
-    fun provideAuthApi(@Named("supabaseAuth") retrofit: Retrofit): SupabaseAuthApi = retrofit.create(SupabaseAuthApi::class.java)
-
-    @Provides
-    @Singleton
-    fun provideDatabase(@ApplicationContext context: Context): KuotixDatabase {
-        return Room.databaseBuilder(context, KuotixDatabase::class.java, "kuotix.db")
-            .fallbackToDestructiveMigration()
+    @Named("dolarApi")
+    fun provideDolarApiRetrofit(@Named("plainClient") client: OkHttpClient): Retrofit {
+        return Retrofit.Builder()
+            .baseUrl("https://ve.dolarapi.com/")
+            .client(client)
             .build()
     }
 
     @Provides
-    fun provideExchangeRateDao(db: KuotixDatabase): ExchangeRateDao = db.exchangeRateDao()
+    @Singleton
+    fun provideRestApi(@Named("supabaseRest") retrofit: Retrofit): SupabaseRestApi =
+        retrofit.create(SupabaseRestApi::class.java)
 
     @Provides
-    fun provideCategoryDao(db: KuotixDatabase): CategoryDao = db.categoryDao()
+    @Singleton
+    fun provideAuthApi(@Named("supabaseAuth") retrofit: Retrofit): SupabaseAuthApi =
+        retrofit.create(SupabaseAuthApi::class.java)
 
     @Provides
-    fun provideTransactionDao(db: KuotixDatabase): TransactionDao = db.transactionDao()
+    @Singleton
+    fun provideDolarApi(@Named("dolarApi") retrofit: Retrofit): DolarApi =
+        retrofit.create(DolarApi::class.java)
 }
