@@ -4,6 +4,7 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageInstaller
+import android.os.Build
 import android.net.Uri
 import android.provider.Settings
 import android.util.Log
@@ -167,6 +168,16 @@ class UpdateManager @Inject constructor(
         }
     }
 
+    fun onInstallResult(status: Int, message: String?) {
+        if (status == PackageInstaller.STATUS_SUCCESS) {
+            pendingFile = null
+            _state.value = UpdateUiState.Idle
+        } else {
+            Log.e("UpdateManager", "PackageInstaller status=$status message=$message")
+            _state.value = UpdateUiState.Error("No se pudo instalar la actualización (código $status).")
+        }
+    }
+
     fun installPermissionIntent(): Intent = Intent(
         Settings.ACTION_MANAGE_UNKNOWN_APP_SOURCES,
         Uri.parse("package:${context.packageName}")
@@ -206,12 +217,9 @@ class UpdateManager @Inject constructor(
             output.close()
 
             val intent = Intent("${context.packageName}.INSTALL_COMPLETE").setPackage(context.packageName)
-            val pendingIntent = PendingIntent.getBroadcast(
-                context,
-                0,
-                intent,
-                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
-            )
+            val flags = PendingIntent.FLAG_UPDATE_CURRENT or
+                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) PendingIntent.FLAG_MUTABLE else 0
+            val pendingIntent = PendingIntent.getBroadcast(context, 0, intent, flags)
             session.commit(pendingIntent.intentSender)
             committed = true
             pendingFile = null
