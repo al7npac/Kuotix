@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageInstaller
 import android.net.Uri
 import android.provider.Settings
+import android.util.Log
 import com.kuotix.app.BuildConfig
 import com.kuotix.app.core.network.AppVersionDto
 import com.kuotix.app.core.network.SupabaseRestApi
@@ -157,9 +158,11 @@ class UpdateManager @Inject constructor(
                 return
             }
             install(file)
-        } catch (_: SecurityException) {
+        } catch (e: SecurityException) {
+            Log.e("UpdateManager", "Security error downloading update", e)
             _state.value = UpdateUiState.Error("No se pudo verificar el APK descargado.")
-        } catch (_: Exception) {
+        } catch (e: Exception) {
+            Log.e("UpdateManager", "Error downloading update", e)
             _state.value = UpdateUiState.Error("Error al descargar o instalar la actualización.")
         }
     }
@@ -214,8 +217,9 @@ class UpdateManager @Inject constructor(
             pendingFile = null
             file.delete()
             _state.value = UpdateUiState.Idle
-        } catch (_: Exception) {
-            _state.value = UpdateUiState.Error("No se pudo iniciar la instalación.")
+        } catch (e: Exception) {
+            Log.e("UpdateManager", "No se pudo iniciar la instalación del APK", e)
+            _state.value = UpdateUiState.Error("No se pudo iniciar la instalación: ${e.javaClass.simpleName} ${e.message ?: ""}".trim())
         } finally {
             if (!committed) runCatching { session.abandon() }
             runCatching { session.close() }
