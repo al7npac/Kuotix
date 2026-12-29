@@ -6,7 +6,7 @@
 - No avanzar de fase hasta que la fase actual compile y pase sus pruebas. Detenerse al final de cada fase para revisión.
 
 ## Stack
-- Android: Kotlin, Jetpack Compose + Material 3, minSdk 26, targetSdk última estable. MVVM + Hilt + Navigation Compose + Coroutines/Flow. Room (fuente de verdad) + DataStore + WorkManager. Retrofit + OkHttp + kotlinx.serialization. BiometricPrompt + Android Keystore/EncryptedSharedPreferences.
+- Android: Kotlin, Jetpack Compose + Material 3, minSdk 26, targetSdk última estable. MVVM + Hilt + Navigation Compose + Coroutines/Flow. Online-only: `OnlineRepository` (REST directo a Supabase) + DataStore + WorkManager (recordatorios). Retrofit + OkHttp + kotlinx.serialization. BiometricPrompt + Android Keystore/EncryptedSharedPreferences.
 - Backend: Supabase (GoTrue Auth + PostgreSQL + RLS + RPC PL/pgSQL + `pg_net`/`pg_cron`). Publishable key en la app; secret key solo en CI/secretos.
 - CI: GitHub Actions (build/release, keep-alive de Supabase). Pruebas: JUnit/Turbine/Compose (Android). Calidad: ktlint/detekt.
 
@@ -28,11 +28,11 @@
 
 ## Reglas de negocio clave
 - Roles: `owner` (único, administra dispositivos) y `user`. La autorización real se aplica en Supabase (RLS + RPCs con `is_owner()`).
-- Offline-first: Room es fuente de verdad; sync con `updated_at` más reciente; UUID cliente en entidades sincronizables; soft delete.
-- Monedas: USD, EUR, Bs. Tasas desde Supabase (`ve.dolarapi.com` consultada por servidor vía `pg_cron`/`pg_net`). Usar `promedio`; `compra/venta` pueden ser null. Guardar `rate_used` en movimientos/pagos.
+- Online-only: escrituras inmediatas a Supabase sin Room ni botones de sincronización; `DashboardDto` (`rpc/get_dashboard`) es la fuente de verdad; la BD conserva `updated_at`/soft delete y UUID cliente por compatibilidad.
+- Monedas: USD, EUR, Bs. Tasas desde `ve.dolarapi.com` escritas por la app en Supabase vía `rpc/upsert_rates_from_dolarapi` (sin edición manual; el cron `kuotix-rates-refresh` también las refrezca vía `pg_net`). Usar `promedio`; `compra/venta` pueden ser null. Guardar `rate_used` en movimientos/pagos.
 - Dinero: `BigDecimal` (Android) y `numeric` (PostgreSQL), nunca float/double. Redondeo 2 decimales `HALF_UP`. Formato es-VE.
 - Dispositivos: UUID aleatorio generado en app (cifrado); primer dispositivo owner `active`, demás `pending` hasta aprobación; límite por defecto 3 por cuenta. Bloqueo hace que las RPCs respondan `device_blocked_or_inactive` y la app marca el dispositivo bloqueado.
-- Actualizaciones: releases GitHub `vX.Y.Z`, APK firmado + SHA-256, `app_configs` (webhook HMAC); flavors `github` (auto-update) y `play` (sin auto-update).
+- Actualizaciones: releases GitHub `vX.Y.Z`, APK firmado + SHA-256, `app_configs` (webhook HMAC); flavors `github` (auto-update) y `play` (sin auto-update). Aviso en flujo (`UpdateAccordionStrip`) bajo el header, sin diálogo/toast/overlay; progreso integrado y «Reabrir aviso» en Configuración.
 
 ## Al terminar cada fase
 - Resumir (máx 10 líneas): qué se hizo, cómo ejecutar/probar, qué quedó pendiente.

@@ -1,9 +1,9 @@
 ﻿openapi: 3.0.3
 info:
   title: Kuotix Supabase API
-  version: 1.0.0
+  version: 1.1.0
   description: >-
-    Contrato usado por la app Android contra Supabase (GoTrue + PostgREST + RPC PL/pgSQL).
+    Contrato usado por la app Android (online-only) contra Supabase (GoTrue + PostgREST + RPC PL/pgSQL).
     El esquema y las políticas RLS viven en supabase/migrations/.
 servers:
   - url: https://<project-ref>.supabase.co
@@ -104,35 +104,135 @@ paths:
                 p_app_version: { type: string }
       responses:
         '200': { description: Fila de devices con status active|pending }
-  /rest/v1/rpc/sync_push:
+  /rest/v1/rpc/get_dashboard:
     post:
-      summary: Subir categorías y movimientos con resolución por updated_at más reciente y soft delete
-      tags: [Sync]
+      summary: Estado completo (perfil, tasas, saldo, resumen, movimientos, sueldos, deudas, vencimientos y sugerencia)
+      tags: [Online]
+      responses:
+        '200': { description: DashboardDto con todas las secciones de la app }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/create_transaction:
+    post:
+      summary: Crear ingreso o gasto guardando rate_used
+      tags: [Online]
       requestBody:
         required: true
         content:
           application/json:
             schema:
               type: object
+              required: [p_payload]
               properties:
-                p_categories: { type: array, items: { type: object } }
-                p_transactions: { type: array, items: { type: object } }
+                p_payload: { type: object, description: '{ type, amount, currency, note, account, rate_used }' }
       responses:
-        '200': { description: '{ ok: true, server_time }' }
+        '200': { description: Movimiento creado }
         '400': { $ref: '#/components/responses/BlockedDevice' }
-  /rest/v1/rpc/sync_pull:
+  /rest/v1/rpc/delete_transaction:
     post:
-      summary: Descargar categorías y movimientos
-      tags: [Sync]
+      summary: Eliminar (soft delete) un movimiento propio
+      tags: [Online]
       requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_uuid], properties: { p_uuid: { type: string, format: uuid } } }
+      responses:
+        '200': { description: Movimiento eliminado }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/update_profile:
+    post:
+      summary: Actualizar nombre, moneda principal y tasa por defecto
+      tags: [Online]
+      requestBody:
+        required: true
         content:
           application/json:
             schema:
               type: object
-              properties:
-                p_since: { type: string, format: date-time, nullable: true }
+              required: [p_payload]
+              properties: { p_payload: { type: object } }
       responses:
-        '200': { description: '{ server_time, categories, transactions }' }
+        '200': { description: Perfil actualizado }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/upsert_rates_from_dolarapi:
+    post:
+      summary: Guardar tasas obtenidas por la app desde ve.dolarapi.com (promedio, sin edición manual)
+      tags: [Rates]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_rates]
+              properties:
+                p_rates: { type: array, items: { type: object } }
+      responses:
+        '200': { description: '{ ok: true, count }' }
+  /rest/v1/rpc/save_fixed_salary:
+    post:
+      summary: Crear o actualizar un sueldo fijo
+      tags: [Online]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_payload], properties: { p_payload: { type: object } } }
+      responses:
+        '200': { description: Sueldo fijo guardado }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/delete_fixed_salary:
+    post:
+      summary: Eliminar un sueldo fijo
+      tags: [Online]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_uuid], properties: { p_uuid: { type: string, format: uuid } } }
+      responses:
+        '200': { description: Sueldo eliminado }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/collect_salary:
+    post:
+      summary: Registrar el cobro de un sueldo fijo creando el movimiento
+      tags: [Online]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_uuid, p_rate_used]
+              properties:
+                p_uuid: { type: string, format: uuid }
+                p_rate_used: { type: number, format: decimal }
+      responses:
+        '200': { description: Movimiento de ingreso creado }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/create_bnpl_purchase:
+    post:
+      summary: Crear compra a cuotas (Cashea/Krece/Ubi/Otro) con cronograma
+      tags: [Debts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_payload], properties: { p_payload: { type: object } } }
+      responses:
+        '200': { description: Deuda y cuotas creadas }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/create_loan:
+    post:
+      summary: Crear préstamo (owed_by_me / owed_to_me) con cronograma y movimiento
+      tags: [Debts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_payload], properties: { p_payload: { type: object } } }
+      responses:
+        '200': { description: Deuda, cuotas y movimiento creados }
         '400': { $ref: '#/components/responses/BlockedDevice' }
   /rest/v1/rpc/list_debts:
     post:
@@ -165,7 +265,7 @@ paths:
         '200': { description: Deuda creada con installment_amount e installments }
   /rest/v1/rpc/pay_installment:
     post:
-      summary: Pagar una cuota completa (guarda rate_used)
+      summary: Pagar una cuota completa y registrar el movimiento en la misma transacción (guarda rate_used; rechaza pagos parciales)
       tags: [Debts]
       requestBody:
         required: true
@@ -177,9 +277,10 @@ paths:
               properties:
                 p_debt_uuid: { type: string, format: uuid }
                 p_installment_uuid: { type: string, format: uuid }
-                p_payload: { type: object }
+                p_payload: { type: object, description: 'Opcional: amount, currency, rate_used' }
       responses:
-        '200': { description: Pago registrado y progreso actualizado }
+        '200': { description: Pago y movimiento registrados; progreso actualizado }
+        '400': { description: Cuota parcial, monto inválido o dispositivo bloqueado }
   /rest/v1/rpc/admin_list_users:
     post:
       summary: Listar usuarios (solo owner)
