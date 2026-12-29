@@ -178,7 +178,12 @@ class UpdateManager @Inject constructor(
             Log.e("UpdateManager", "PackageInstaller status=$status message=$message")
             val file = pendingFile
             if (file != null && file.exists()) {
-                launchSystemInstaller(file)
+                try {
+                    launchSystemInstaller(file)
+                } catch (e: Exception) {
+                    Log.e("UpdateManager", "Fallback installer failed", e)
+                    _state.value = UpdateUiState.Error("No se pudo instalar la actualización (código $status).")
+                }
             } else {
                 _state.value = UpdateUiState.Error("No se pudo instalar la actualización (código $status).")
             }
