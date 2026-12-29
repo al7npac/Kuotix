@@ -1,14 +1,233 @@
 ﻿openapi: 3.0.3
 info:
-  title: Kuotix API
-  version: 0.1.0
-  description: API de Kuotix (Fase 0 - esqueleto).
+  title: Kuotix Supabase API
+  version: 1.0.0
+  description: >-
+    Contrato usado por la app Android contra Supabase (GoTrue + PostgREST + RPC PL/pgSQL).
+    El esquema y las políticas RLS viven en supabase/migrations/.
 servers:
-  - url: http://localhost:8080
+  - url: https://<project-ref>.supabase.co
+security:
+  - apikey: []
+    bearerAuth: []
+    deviceUuid: []
+components:
+  securitySchemes:
+    apikey:
+      type: apiKey
+      in: header
+      name: apikey
+      description: Publishable key (sb_publishable_...). Nunca usar sb_secret_ en el cliente.
+    bearerAuth:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    deviceUuid:
+      type: apiKey
+      in: header
+      name: X-Device-Uuid
+      description: UUID aleatorio del dispositivo registrado; obligatorio en RPCs de datos.
+  schemas:
+    Error:
+      type: object
+      properties:
+        message: { type: string }
+        code: { type: string }
+        hint: { type: string }
+  responses:
+    BlockedDevice:
+      description: Dispositivo ausente, pendiente o bloqueado.
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+          example: { message: device_blocked_or_inactive }
+
 paths:
-  /up:
-    get:
-      summary: Health check
+  /auth/v1/token:
+    post:
+      summary: Iniciar sesión (grant_type=password)
+      tags: [Auth]
+      security: [{ apikey: [] }]
       responses:
-        '200':
-          description: OK
+        '200': { description: access_token, refresh_token, expires_in, user }
+        '400': { description: Credenciales inválidas o correo sin confirmar }
+  /auth/v1/signup:
+    post:
+      summary: Registrar usuario (requiere confirmación de correo si mailer_autoconfirm=false)
+      tags: [Auth]
+      security: [{ apikey: [] }]
+      responses:
+        '200': { description: Usuario creado; sesión activa solo si el correo está confirmado }
+  /auth/v1/logout:
+    post:
+      summary: Cerrar sesión y revocar token
+      tags: [Auth]
+      responses:
+        '204': { description: OK }
+  /rest/v1/profiles:
+    get:
+      summary: Perfil propio (RLS limita a auth.uid())
+      tags: [DB]
+      parameters:
+        - { name: select, in: query, schema: { type: string }, example: user_id,name,email,role }
+        - { name: user_id, in: query, schema: { type: string }, description: 'eq.<uuid>' }
+      responses:
+        '200': { description: Lista de perfiles visibles }
+  /rest/v1/exchange_rates:
+    get:
+      summary: Tasas de cambio (lectura pública; promedio de ve.dolarapi.com)
+      tags: [DB]
+      responses:
+        '200': { description: Filas con currency, source, buy, sell, average, fetched_at }
+  /rest/v1/app_configs:
+    get:
+      summary: Configuración pública de releases (claves filtradas por RLS)
+      tags: [DB]
+      responses:
+        '200': { description: key/value de latest_version_*, min_version_code, release_url, apk_url, apk_sha256, release_notes }
+  /rest/v1/rpc/register_device:
+    post:
+      summary: Registrar dispositivo; primero del owner queda active, resto pending (límite 3)
+      tags: [Devices]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_device_uuid]
+              properties:
+                p_device_uuid: { type: string, format: uuid }
+                p_name: { type: string }
+                p_model: { type: string }
+                p_android_version: { type: string }
+                p_app_version: { type: string }
+      responses:
+        '200': { description: Fila de devices con status active|pending }
+  /rest/v1/rpc/sync_push:
+    post:
+      summary: Subir categorías y movimientos con resolución por updated_at más reciente y soft delete
+      tags: [Sync]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_categories: { type: array, items: { type: object } }
+                p_transactions: { type: array, items: { type: object } }
+      responses:
+        '200': { description: '{ ok: true, server_time }' }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/sync_pull:
+    post:
+      summary: Descargar categorías y movimientos
+      tags: [Sync]
+      requestBody:
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                p_since: { type: string, format: date-time, nullable: true }
+      responses:
+        '200': { description: '{ server_time, categories, transactions }' }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/list_debts:
+    post:
+      summary: Listar deudas con progreso y próxima cuota
+      tags: [Debts]
+      responses:
+        '200': { description: Array de deudas }
+        '400': { $ref: '#/components/responses/BlockedDevice' }
+  /rest/v1/rpc/get_debt_detail:
+    post:
+      summary: Detalle de deuda con cuotas y pagos
+      tags: [Debts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_debt_uuid], properties: { p_debt_uuid: { type: string, format: uuid } } }
+      responses:
+        '200': { description: Deuda con installments y payments }
+  /rest/v1/rpc/create_debt:
+    post:
+      summary: Crear deuda y generar cronograma de cuotas
+      tags: [Debts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_payload], properties: { p_payload: { type: object } } }
+      responses:
+        '200': { description: Deuda creada con installment_amount e installments }
+  /rest/v1/rpc/pay_installment:
+    post:
+      summary: Pagar una cuota completa (guarda rate_used)
+      tags: [Debts]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_debt_uuid, p_installment_uuid]
+              properties:
+                p_debt_uuid: { type: string, format: uuid }
+                p_installment_uuid: { type: string, format: uuid }
+                p_payload: { type: object }
+      responses:
+        '200': { description: Pago registrado y progreso actualizado }
+  /rest/v1/rpc/admin_list_users:
+    post:
+      summary: Listar usuarios (solo owner)
+      tags: [Admin]
+      responses:
+        '200': { description: Array de usuarios con roles y dispositivos }
+  /rest/v1/rpc/admin_list_devices:
+    post:
+      summary: Listar dispositivos de un usuario (solo owner)
+      tags: [Admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { type: object, required: [p_user_id], properties: { p_user_id: { type: string, format: uuid } } }
+      responses:
+        '200': { description: Array de devices }
+  /rest/v1/rpc/admin_set_device_status:
+    post:
+      summary: Aprobar o bloquear dispositivo (solo owner)
+      tags: [Admin]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_device_uuid, p_status]
+              properties:
+                p_device_uuid: { type: string, format: uuid }
+                p_status: { type: string, enum: [pending, active, blocked] }
+                p_reason: { type: string, nullable: true }
+      responses:
+        '200': { description: Dispositivo actualizado }
+  /rest/v1/rpc/release_webhook:
+    post:
+      summary: Actualizar app_configs de release (solo service role + HMAC SHA-256)
+      tags: [Release]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [p_payload, p_signature]
+              properties:
+                p_payload: { type: object }
+                p_signature: { type: string, description: 'sha256=<HMAC de version|version_code|min_version_code|apk_url|apk_sha256>' }
+      responses:
+        '200': { description: '{ ok: true }' }
+        '400': { description: invalid_signature o webhook_not_configured }

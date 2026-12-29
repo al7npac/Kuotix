@@ -1,55 +1,46 @@
 ﻿# Kuotix
 
-Monorepo de **Kuotix**: app de finanzas personales (Android nativa, Kotlin) + backend (Laravel).
+App de finanzas personales para Android (Kotlin, Jetpack Compose) con backend **Supabase** (Auth + PostgreSQL + RLS + RPC + pg_cron).
 
 ## Estado
 
-Fase 7 implementada (pendiente de revisión).
+Fase 7 (rediseño de temas) + migración completa a Supabase implementadas.
 
 ## Estructura
 
-- `android/` - app Android (Jetpack Compose, Material 3, Room, Hilt)
-- `backend/` - API Laravel (Sanctum, PostgreSQL)
+- `android/` - app Android (Compose, Material 3, Room, Hilt, DataStore)
+- `supabase/migrations/` - esquema, RLS, RPCs, trabajos programados y webhook de releases
+- `supabase/functions/` - Edge Functions de referencia (`rates-refresh`, `release-webhook`); la operación actual usa RPC/pg_cron sin necesidad de desplegarlas
 - `docs/` - decisiones y OpenAPI
-- `.github/workflows/` - CI y release
+- `.github/workflows/` - build/release
 - `prompt/` - prompt fuente del producto
+- `backend/` - código Laravel legacy (solo referencia histórica; ya no es usado por la app ni por CI)
 
 ## Requisitos (local)
 
-- Docker Desktop + Docker Compose
 - Android Studio (JDK embebido recomendado) / JDK 21
 - Android SDK
-
-Opcional en host: PHP 8.3+ y Composer (el backend también puede operarse vía Docker).
+- Proyecto Supabase con las migraciones de `supabase/migrations/` aplicadas en orden
 
 ## Configuración local
 
-Copiar `.env.example` a `.env` y ajustar los valores locales. El archivo `.env` no se versiona.
+En `android/local.properties` (ignorado por git) agregar:
 
-- `OWNER_SEED_DEVICE_UUID`: UUID generado por la app; el seed lo marca como dispositivo owner aprobado.
-- `APP_RELEASE_WEBHOOK_SECRET`: secreto compartido entre el workflow de release y el backend.
-- `GITHUB_RELEASES_TOKEN` / `GITHUB_RELEASES_REPO`: opcionales; permiten refrescar la última versión desde GitHub.
-
-## Backend (Docker)
-
-```powershell
-docker compose up -d --build
+```properties
+sdk.dir=...
+SUPABASE_URL=https://<project-ref>.supabase.co
+SUPABASE_ANON_KEY=sb_publishable_...
 ```
 
-API local: `http://localhost:8080`
+Usar la **publishable key** en la app. La **secret key** (`sb_secret_...`) y la contraseña de base de datos nunca se colocan en el repo.
 
-Comandos útiles (dentro del contenedor):
+Notas de Supabase:
 
-```powershell
-docker compose exec app php artisan migrate --seed
-docker compose exec app php artisan test --compact
-docker compose exec app ./vendor/bin/pint --test
-```
-
-Endpoints de versión:
-
-- `GET /api/app/version`: información pública de la última versión (puede ser consultada antes del login).
-- `POST /api/webhooks/release`: actualiza la configuración de release; exige `X-Kuotix-Signature: sha256=<HMAC>`.
+- Registro con confirmación de correo: si `mailer_autoconfirm=false`, el usuario debe confirmar su email antes de iniciar sesión.
+- El primer usuario registrado recibe rol `owner` y su primer dispositivo queda `active`; los demás dispositivos y usuarios quedan `pending` hasta aprobación del owner en **Ajustes → Dispositivos**.
+- Todas las RPCs de datos verifican el header `X-Device-Uuid` contra `devices` (`has_active_device()`); un dispositivo bloqueado devuelve `device_blocked_or_inactive`.
+- Tasas: el cron `kuotix-rates-refresh` consulta `ve.dolarapi.com` cada 15 minutos vía `pg_net` y guarda `promedio` en `exchange_rates` (`compra`/`venta` pueden ser null).
+- Configuración de versión: `app_configs` expone solo claves públicas de release (`latest_version_name`, `latest_version_code`, `min_version_code`, `release_url`, `apk_url`, `apk_sha256`, `release_notes`). El secreto del webhook (`release_webhook_secret`) no es legible por clientes.
 
 ## Android
 
@@ -64,8 +55,7 @@ Apariencia (Fase 7):
 
 - Modo `Sistema`, `Claro` u `Oscuro`, seleccionable en **Ajustes → Apariencia**.
 - Cuatro paletas fijas con variante clara y oscura: `Kuotix`, `Menta`, `Violeta` y `Ámbar`.
-- La preferencia se guarda en DataStore (`kuotix_theme_prefs`) y se aplica en `MainActivity` antes de dibujar Compose; el tema XML `values-night` acompaña el cambio de sistema.
-- Componentes compartidos (`ui/components/DesignSystem.kt`) dan estilo minimalista a inicio, movimientos, monedas, deudas, dispositivos, ajustes, login y diálogos.
+- La preferencia se guarda en DataStore (`kuotix_theme_prefs`) y se aplica en `MainActivity`; componentes compartidos en `ui/components/DesignSystem.kt`.
 
 Build y pruebas desde terminal:
 
@@ -79,7 +69,7 @@ cd android
 Build de release (requiere `android/keystore.properties`, no versionado):
 
 ```powershell
-.\gradlew.bat :app:assembleGithubRelease -PreleaseVersion=1.5.0
+.\gradlew.bat :app:assembleGithubRelease -PreleaseVersion=1.5.0 -PSUPABASE_URL=... -PSUPABASE_ANON_KEY=...
 ```
 
 Sin `-PreleaseVersion` se usa `1.0.0` (`versionCode` 10000). El `versionCode` se calcula como `MAJOR*10000 + MINOR*100 + PATCH`.
@@ -88,26 +78,28 @@ Sin `-PreleaseVersion` se usa `1.0.0` (`versionCode` 10000). El `versionCode` se
 
 Publicar un release con tag `vX.Y.Z` (o ejecutar el workflow con `workflow_dispatch`) dispara `.github/workflows/android-release.yml`:
 
-1. Compila `githubRelease` con la versión del tag.
-2. Firma el APK con el keystore configurado en secretos.
+1. Compila `githubRelease` con la versión del tag y la configuración Supabase.
+2. Firma el APK con el keystore de secretos.
 3. Sube `app-release.apk` y `app-release.apk.sha256` al release.
-4. Notifica el backend mediante el webhook firmado si la URL y el secreto están configurados; si no, omite este paso.
+4. Notifica `rpc/release_webhook` firmando con HMAC SHA-256 (`p_signature`) si están configurados los secretos; si no, omite el paso.
+
+Variables del repositorio:
+
+- `KUOTIX_SUPABASE_URL`: URL del proyecto Supabase.
+- `KUOTIX_SUPABASE_ANON_KEY`: publishable key (pública).
+- `KUOTIX_MIN_VERSION_CODE`: opcional; si se omite, usa el `versionCode` del release.
 
 Secretos del repositorio:
 
 - `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`
-- `KUOTIX_RELEASE_WEBHOOK_SECRET` (opcional; necesario solo para notificar al backend)
+- `KUOTIX_SUPABASE_SECRET_KEY`: secret key usada solo en CI para invocar `rpc/release_webhook`.
+- `KUOTIX_RELEASE_WEBHOOK_SECRET`: secreto compartido del HMAC (debe coincidir con `app_configs.release_webhook_secret`).
 
-Variables del repositorio:
+La app con flavor `github` consulta `app_configs` al abrir y al volver a primer plano (máximo cada 6 horas), muestra el diálogo con notas, permite silenciar 12 horas y fuerza la actualización si la versión instalada es menor que `min_version_code`. La descarga verifica SHA-256 antes de instalar con `PackageInstaller`.
 
-- `KUOTIX_RELEASE_WEBHOOK_URL`: URL completa de `POST /api/webhooks/release` (opcional; si falta, se omite la notificación).
-- `KUOTIX_MIN_VERSION_CODE`: opcional; si se omite, usa el `versionCode` del release.
-
-La app con flavor `github` consulta la versión al abrir y al volver a primer plano (máximo cada 6 horas), muestra el diálogo con notas, permite silenciar 12 horas y fuerza la actualización cuando la versión instalada es menor que `min_version_code`. La descarga verifica SHA-256 antes de instalar con `PackageInstaller`.
-
-Release real publicado: `v1.0.0` (https://github.com/al7npac/Kuotix/releases/tag/v1.0.0), con APK firmado y SHA-256 verificado. El workflow exitoso fue `49580019697`. El webhook de CI se omitió por no existir URL pública; la notificación se aplicó manualmente con firma HMAC y `/api/app/version` ya apunta a la release. Pendiente de verificación: la instalación OTA real en el dispositivo con una versión superior y la configuración del webhook en el deployment.
+Release real publicado: `v1.0.0` (https://github.com/al7npac/Kuotix/releases/tag/v1.0.0), con APK firmado y SHA-256 verificado. Pendiente de verificación: instalación OTA real con versión superior y ejecución del webhook desde CI.
 
 ## Notas
 
-- No commitear secretos (`.env`, keystores, tokens).
-- Ver `AGENTS.md`, `docs/DECISIONS.md` y `docs/openapi.yaml`.
+- No commitear secretos (`local.properties`, keystores, tokens, contraseña de BD).
+- Ver `AGENTS.md`, `docs/DECISIONS.md` y `docs/openapi.yaml` (OpenAPI legacy de Laravel, pendiente de actualizar a Supabase).

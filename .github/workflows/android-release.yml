@@ -21,6 +21,8 @@ jobs:
         working-directory: android
     env:
       TAG: ${{ github.event.release.tag_name || inputs.tag }}
+      SUPABASE_URL: ${{ vars.KUOTIX_SUPABASE_URL }}
+      SUPABASE_ANON_KEY: ${{ vars.KUOTIX_SUPABASE_ANON_KEY }}
     steps:
       - uses: actions/checkout@v4
 
@@ -65,7 +67,9 @@ jobs:
       - name: Build signed release APK (github flavor)
         shell: bash
         working-directory: android
-        run: bash ./gradlew :app:assembleGithubRelease -PreleaseVersion="$VERSION"
+        run: |
+          bash ./gradlew :app:assembleGithubRelease -PreleaseVersion="$VERSION" \
+            -PSUPABASE_URL="$SUPABASE_URL" -PSUPABASE_ANON_KEY="$SUPABASE_ANON_KEY"
 
       - name: Prepare release assets
         shell: bash
@@ -86,30 +90,36 @@ jobs:
             "$RUNNER_TEMP/app-release.apk.sha256" \
             --repo "$GITHUB_REPOSITORY" --clobber
 
-      - name: Notify backend (optional)
+      - name: Notify Supabase (optional)
         shell: bash
         env:
-          WEBHOOK_URL: ${{ vars.KUOTIX_RELEASE_WEBHOOK_URL }}
+          SUPABASE_URL: ${{ vars.KUOTIX_SUPABASE_URL }}
+          SUPABASE_SECRET_KEY: ${{ secrets.KUOTIX_SUPABASE_SECRET_KEY }}
           WEBHOOK_SECRET: ${{ secrets.KUOTIX_RELEASE_WEBHOOK_SECRET }}
           RELEASE_NOTES: ${{ github.event.release.body }}
           MIN_VERSION_CODE: ${{ vars.KUOTIX_MIN_VERSION_CODE }}
         run: |
-          if [ -z "$WEBHOOK_URL" ] || [ -z "$WEBHOOK_SECRET" ]; then
-            echo "Backend webhook is not configured; skipping notification."
+          if [ -z "$SUPABASE_URL" ] || [ -z "$SUPABASE_SECRET_KEY" ] || [ -z "$WEBHOOK_SECRET" ]; then
+            echo "Supabase release webhook is not configured; skipping notification."
             exit 0
           fi
           SHA256=$(tr -d '\r\n' < "$RUNNER_TEMP/app-release.apk.sha256")
-          PAYLOAD=$(jq -n \
+          APK_URL="https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk"
+          RELEASE_URL="https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG"
+          SIGNATURE=$(printf '%s' "$VERSION|$VERSION_CODE|${MIN_VERSION_CODE:-$VERSION_CODE}|$APK_URL|$SHA256" \
+            | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" -hex | awk '{print $NF}')
+          BODY=$(jq -n \
             --arg version_name "$VERSION" \
             --argjson version_code "$VERSION_CODE" \
             --argjson min_version_code "${MIN_VERSION_CODE:-$VERSION_CODE}" \
-            --arg release_url "https://github.com/$GITHUB_REPOSITORY/releases/tag/$TAG" \
-            --arg apk_url "https://github.com/$GITHUB_REPOSITORY/releases/download/$TAG/app-release.apk" \
+            --arg release_url "$RELEASE_URL" \
+            --arg apk_url "$APK_URL" \
             --arg apk_sha256 "$SHA256" \
             --arg notes "${RELEASE_NOTES:-}" \
-            '{latest_version_name:$version_name, latest_version_code:$version_code, min_version_code:$min_version_code, release_url:$release_url, apk_url:$apk_url, apk_sha256:$apk_sha256, notes:$notes}')
-          SIGNATURE=$(printf '%s' "$PAYLOAD" | openssl dgst -sha256 -hmac "$WEBHOOK_SECRET" -hex | awk '{print $NF}')
-          curl --fail --show-error --silent --request POST "$WEBHOOK_URL" \
+            --arg signature "sha256=$SIGNATURE" \
+            '{p_payload:{latest_version_name:$version_name, latest_version_code:$version_code, min_version_code:$min_version_code, release_url:$release_url, apk_url:$apk_url, apk_sha256:$apk_sha256, notes:$notes}, p_signature:$signature}')
+          curl --fail --show-error --silent --request POST "$SUPABASE_URL/rest/v1/rpc/release_webhook" \
+            --header "apikey: $SUPABASE_SECRET_KEY" \
+            --header "Authorization: Bearer $SUPABASE_SECRET_KEY" \
             --header 'Content-Type: application/json' \
-            --header "X-Kuotix-Signature: sha256=$SIGNATURE" \
-            --data-binary "$PAYLOAD"
+            --data-binary "$BODY"
