@@ -3,10 +3,8 @@ package com.kuotix.app.feature.debts
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -15,24 +13,19 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.SecondaryTabRow
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
-import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -41,250 +34,307 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kuotix.app.core.network.CreateDebtRequest
 import com.kuotix.app.core.network.DebtDto
+import com.kuotix.app.ui.components.AppCard
+import com.kuotix.app.ui.components.EmptyState
+import com.kuotix.app.ui.components.ErrorBanner
+import com.kuotix.app.ui.components.ScreenHeader
+import java.math.BigDecimal
+import java.math.RoundingMode
 import java.text.NumberFormat
 import java.time.LocalDate
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun DebtsScreen(viewModel: DebtsViewModel) {
     val state by viewModel.uiState.collectAsState()
     val snackbar = remember { SnackbarHostState() }
-    var tab by remember { mutableIntStateOf(0) }
+    var filter by remember { mutableStateOf("open") }
     var showCreate by remember { mutableStateOf(false) }
-    val direction = if (tab == 0) "owed_by_me" else "owed_to_me"
-    val filtered = state.debts.filter { it.direction == direction }
-    val total = filtered.sumOf { it.remainingAmount?.toDoubleOrNull() ?: 0.0 }
+    var payDebt by remember { mutableStateOf<DebtDto?>(null) }
 
-    LaunchedEffect(state.message) { state.message?.let { snackbar.showSnackbar(it); viewModel.consumeMessage() } }
-    LaunchedEffect(state.error) { state.error?.let { snackbar.showSnackbar(it); viewModel.clearError() } }
+    LaunchedEffect(state.message) {
+        state.message?.let {
+            snackbar.showSnackbar(it)
+            viewModel.consumeMessage()
+        }
+    }
 
     Scaffold(
-        floatingActionButton = { FloatingActionButton(onClick = { showCreate = true }) { Text("+") } },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { showCreate = true }) { Text("+") }
+        },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Deudas y préstamos", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = viewModel::refresh) { Text("Actualizar") }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ScreenHeader(
+                title = "Deudas",
+                subtitle = "Sigue tus compromisos y planes de pago.",
+                action = {
+                    TextButton(onClick = viewModel::refresh, enabled = !state.loading) {
+                        Text(if (state.loading) "Cargando..." else "Actualizar")
+                    }
+                }
+            )
+
+            if (state.error != null) {
+                ErrorBanner(message = state.error!!, onRetry = viewModel::refresh)
             }
-            SecondaryTabRow(selectedTabIndex = tab) {
-                Tab(selected = tab == 0, onClick = { tab = 0 }, text = { Text("Debo") })
-                Tab(selected = tab == 1, onClick = { tab = 1 }, text = { Text("Me deben") })
-            }
-            Spacer(Modifier.height(8.dp))
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(12.dp)) {
-                    Text("Total por pagar", style = MaterialTheme.typography.labelMedium)
-                    Text(formatMoney(total, filtered.firstOrNull()?.currency ?: "USD"), style = MaterialTheme.typography.titleLarge)
-                    val next = filtered.mapNotNull { it.nextDueDate }.minOrNull()
-                    Text(if (next != null) "Próxima cuota: $next" else "Sin cuotas pendientes", style = MaterialTheme.typography.bodySmall)
+
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                listOf("open" to "Activas", "paid" to "Pagadas", "all" to "Todas").forEach { (value, label) ->
+                    FilterChip(
+                        selected = filter == value,
+                        onClick = { filter = value },
+                        label = { Text(label) }
+                    )
                 }
             }
-            Spacer(Modifier.height(8.dp))
-            if (state.loading && state.debts.isEmpty()) {
-                Text("Cargando...")
-            } else if (filtered.isEmpty()) {
-                Text("No hay registros en esta pestaña.")
+
+            val debts = state.debts.filter { debt ->
+                when (filter) {
+                    "open" -> debt.progressPaid < 100
+                    "paid" -> debt.progressPaid >= 100
+                    else -> true
+                }
+            }
+
+            if (debts.isEmpty()) {
+                EmptyState(
+                    title = "No hay deudas en esta vista",
+                    message = "Toca + para registrar una deuda.",
+                    actionLabel = "Nueva deuda",
+                    onAction = { showCreate = true }
+                )
             } else {
-                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.weight(1f)) {
-                    items(filtered, key = { it.uuid }) { debt ->
-                        DebtCard(debt = debt, onClick = { viewModel.loadDetail(debt.uuid) })
+                LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    items(debts, key = { it.uuid }) { debt ->
+                        DebtCard(
+                            debt = debt,
+                            onClick = { viewModel.loadDetail(debt.uuid) },
+                            onPay = { payDebt = debt }
+                        )
                     }
                 }
             }
         }
+    }
+
+    state.selected?.let { selected ->
+        DebtDetailDialog(
+            debt = selected,
+            onDismiss = viewModel::clearSelected,
+            onPay = {
+                viewModel.clearSelected()
+                payDebt = selected
+            }
+        )
+    }
+
+    payDebt?.let { debt ->
+        PayDebtDialog(
+            debt = debt,
+            suggestedRate = viewModel.suggestedRateFor("USD", debt.currency),
+            onDismiss = { payDebt = null },
+            onPay = { installmentUuid, amount, currency, rateUsed ->
+                viewModel.payInstallment(debt.uuid, installmentUuid, amount, currency, rateUsed)
+                payDebt = null
+            }
+        )
     }
 
     if (showCreate) {
         CreateDebtDialog(
-            defaultDirection = direction,
             onDismiss = { showCreate = false },
-            onCreate = { req -> viewModel.createDebt(req) { showCreate = false } }
-        )
-    }
-
-    state.selected?.let { detail ->
-        DebtDetailDialog(
-            debt = detail,
-            suggestedRateFor = viewModel::suggestedRateFor,
-            onDismiss = viewModel::clearSelected,
-            onPay = { installmentUuid, amount, currency, rateUsed ->
-                viewModel.payInstallment(detail.uuid, installmentUuid, amount, currency, rateUsed)
-            }
+            onSave = { request -> viewModel.createDebt(request) { showCreate = false } }
         )
     }
 }
 
 @Composable
-private fun DebtCard(debt: DebtDto, onClick: () -> Unit) {
-    Card(onClick = onClick, modifier = Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(debt.personName, style = MaterialTheme.typography.titleMedium)
-                Text(debt.statusLabel ?: "Al día", style = MaterialTheme.typography.labelMedium)
-            }
-            Text("Cuota ${debt.currentInstallmentNumber ?: "-"} de ${debt.installmentsCount} · ${debt.currency} ${debt.installmentAmount ?: "-"}")
-            Text("Tasa: ${debt.interestRatePercent ?: "0"}% · Restante: ${debt.currency} ${debt.remainingAmount ?: "-"}")
-            Text("Progreso: ${debt.progressPaid}/${debt.installmentsCount} cuotas pagadas", style = MaterialTheme.typography.bodySmall)
+private fun DebtCard(debt: DebtDto, onClick: () -> Unit, onPay: () -> Unit) {
+    AppCard(onClick = onClick) {
+        Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+            Text(debt.personName, style = MaterialTheme.typography.titleMedium)
+            Text(
+                money(debt.totalPayable ?: debt.principalAmount, debt.currency),
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+        Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
+        Text(
+            "${debt.statusLabel ?: "Activa"} · ${debt.progressPaid}% pagado · Cuota ${debt.currentInstallmentNumber ?: 1}/${debt.installmentsCount}",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        if (debt.progressPaid < 100) {
+            TextButton(onClick = onPay) { Text("Registrar pago") }
         }
     }
 }
 
 @Composable
-private fun DebtDetailDialog(
-    debt: DebtDto,
-    suggestedRateFor: (paymentCurrency: String, debtCurrency: String) -> String,
-    onDismiss: () -> Unit,
-    onPay: (installmentUuid: String, amount: String?, currency: String?, rateUsed: String?) -> Unit
-) {
-    var payInstallmentUuid by remember { mutableStateOf<String?>(null) }
-    var payAmount by remember { mutableStateOf("") }
-    var payCurrency by remember { mutableStateOf(debt.currency) }
-    var payRate by remember { mutableStateOf(suggestedRateFor(debt.currency, debt.currency)) }
-
+private fun DebtDetailDialog(debt: DebtDto, onDismiss: () -> Unit, onPay: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
-        confirmButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } },
         title = { Text(debt.personName) },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("Estado: ${debt.statusLabel ?: "-"}")
-                Text("Total: ${debt.currency} ${debt.totalPayable ?: "-"} · Interés: ${debt.currency} ${debt.totalInterest ?: "-"}")
-                Text("Restante: ${debt.currency} ${debt.remainingAmount ?: "-"}")
-                Text("Cuotas", style = MaterialTheme.typography.titleSmall)
-                debt.installments.forEach { inst ->
-                    Card(Modifier.fillMaxWidth()) {
-                        Column(Modifier.padding(8.dp)) {
-                            Text("#${inst.number} · ${inst.dueDate ?: "-"} · ${debt.currency} ${inst.amount}")
-                            Text("Estado: ${statusEs(inst.status)}${if ((inst.lateFeeAmount ?: "0.00") != "0.00") " · Mora: ${inst.lateFeeAmount}" else ""}", style = MaterialTheme.typography.bodySmall)
-                            if (inst.status != "paid") {
-                                TextButton(onClick = {
-                                    payInstallmentUuid = inst.uuid
-                                    payAmount = inst.amount
-                                    payCurrency = debt.currency
-                                    payRate = suggestedRateFor(debt.currency, debt.currency)
-                                }) { Text("Registrar pago") }
-                            } else {
-                                Text("Pagada: ${inst.paidAt ?: ""}", style = MaterialTheme.typography.bodySmall)
-                            }
-                        }
-                    }
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text("Total: ${money(debt.totalPayable ?: debt.principalAmount, debt.currency)}")
+                Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
+                Text("Cuota: ${money(debt.installmentAmount, debt.currency)}")
+                Text(
+                    "Interés: ${debt.interestRatePercent ?: "0"}% · ${debt.interestType ?: "fijo"} · ${debt.rateBase ?: "anual"}",
+                    style = MaterialTheme.typography.bodySmall
+                )
+                Text("Progreso: ${debt.progressPaid}%", style = MaterialTheme.typography.bodySmall)
+                debt.installments.forEach {
+                    Text(
+                        "Cuota ${it.number}: ${money(it.amount, debt.currency)} · ${it.status}",
+                        style = MaterialTheme.typography.bodySmall
+                    )
                 }
             }
-        }
+        },
+        confirmButton = { Button(onClick = onPay, enabled = debt.progressPaid < 100) { Text("Pagar") } },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cerrar") } }
     )
-
-    val target = payInstallmentUuid
-    if (target != null) {
-        AlertDialog(
-            onDismissRequest = { payInstallmentUuid = null },
-            title = { Text("Registrar pago de cuota") },
-            text = {
-                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    OutlinedTextField(payAmount, { payAmount = it }, label = { Text("Monto pagado") }, singleLine = true)
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        listOf("USD", "EUR", "VES").forEach { c ->
-                            FilterChip(selected = payCurrency == c, onClick = { payCurrency = c; payRate = suggestedRateFor(c, debt.currency) }, label = { Text(c) })
-                        }
-                    }
-                    OutlinedTextField(payRate, { payRate = it }, label = { Text("Tasa usada (manual)") }, singleLine = true)
-                    Text("Si pagas en otra moneda, registra la tasa usada del día (puedes ajustarla).", style = MaterialTheme.typography.bodySmall)
-                }
-            },
-            confirmButton = {
-                Button(onClick = {
-                    onPay(target, payAmount.replace(',', '.'), payCurrency, payRate.replace(',', '.'))
-                    payInstallmentUuid = null
-                }) { Text("Confirmar pago") }
-            },
-            dismissButton = { TextButton(onClick = { payInstallmentUuid = null }) { Text("Cancelar") } }
-        )
-    }
 }
 
 @Composable
-private fun CreateDebtDialog(defaultDirection: String, onDismiss: () -> Unit, onCreate: (CreateDebtRequest) -> Unit) {
-    var direction by remember { mutableStateOf(defaultDirection) }
-    var person by remember { mutableStateOf("") }
-    var amount by remember { mutableStateOf("") }
+private fun CreateDebtDialog(
+    onDismiss: () -> Unit,
+    onSave: (CreateDebtRequest) -> Unit
+) {
+    var direction by remember { mutableStateOf("owe") }
+    var personName by remember { mutableStateOf("") }
+    var principal by remember { mutableStateOf("") }
     var currency by remember { mutableStateOf("USD") }
-    var rate by remember { mutableStateOf("18") }
+    var interestRate by remember { mutableStateOf("0") }
+    var interestType by remember { mutableStateOf("fixed") }
     var rateBase by remember { mutableStateOf("annual") }
-    var interestType by remember { mutableStateOf("fixed_balance") }
-    var count by remember { mutableStateOf("12") }
-    var periodicity by remember { mutableStateOf("monthly") }
-    var startDate by remember { mutableStateOf(LocalDate.now().toString()) }
-    var lateFee by remember { mutableStateOf("0") }
+    var installmentsCount by remember { mutableStateOf("12") }
     var notes by remember { mutableStateOf("") }
+    val startDate = LocalDate.now().toString()
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Nueva deuda/préstamo") },
-        confirmButton = {
-            Button(onClick = {
-                val req = CreateDebtRequest(
-                    direction = direction,
-                    personName = person.trim(),
-                    principalAmount = amount.replace(',', '.'),
-                    currency = currency,
-                    interestRatePercent = rate.replace(',', '.'),
-                    rateBase = rateBase,
-                    interestType = interestType,
-                    installmentsCount = count.toIntOrNull() ?: 1,
-                    periodicity = periodicity,
-                    startDate = startDate,
-                    lateFeePercent = lateFee.replace(',', '.'),
-                    notes = notes.ifBlank { null }
-                )
-                onCreate(req)
-            }, enabled = person.isNotBlank() && (amount.toDoubleOrNull() != null)) { Text("Guardar") }
-        },
-        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } },
+        title = { Text("Nueva deuda") },
         text = {
-            Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = direction == "owed_by_me", onClick = { direction = "owed_by_me" }, label = { Text("Debo") })
-                    FilterChip(selected = direction == "owed_to_me", onClick = { direction = "owed_to_me" }, label = { Text("Me deben") })
+                    FilterChip(selected = direction == "owe", onClick = { direction = "owe" }, label = { Text("Debo") })
+                    FilterChip(selected = direction == "owed", onClick = { direction = "owed" }, label = { Text("Me deben") })
                 }
-                OutlinedTextField(person, { person = it }, label = { Text("Persona/entidad") }, singleLine = true)
-                OutlinedTextField(amount, { amount = it }, label = { Text("Monto") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(value = personName, onValueChange = { personName = it }, label = { Text("Persona") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = principal, onValueChange = { principal = it }, label = { Text("Monto principal") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    listOf("USD","EUR","VES").forEach { c -> FilterChip(selected = currency==c, onClick={currency=c}, label={Text(c)}) }
+                    listOf("USD", "EUR", "VES").forEach { c -> FilterChip(selected = currency == c, onClick = { currency = c }, label = { Text(c) }) }
                 }
-                OutlinedTextField(rate, { rate = it }, label = { Text("Interés %") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(value = interestRate, onValueChange = { interestRate = it }, label = { Text("Tasa de interés (%)") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = rateBase=="annual", onClick={rateBase="annual"}, label={Text("Anual")})
-                    FilterChip(selected = rateBase=="monthly", onClick={rateBase="monthly"}, label={Text("Mensual")})
+                    listOf("fixed" to "Fija", "compound" to "Compuesta").forEach { (value, label) ->
+                        FilterChip(selected = interestType == value, onClick = { interestType = value }, label = { Text(label) })
+                    }
                 }
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = interestType=="fixed_balance", onClick={interestType="fixed_balance"}, label={Text("Cuota fija")})
-                    FilterChip(selected = interestType=="simple", onClick={interestType="simple"}, label={Text("Simple")})
-                    FilterChip(selected = interestType=="none", onClick={interestType="none"}, label={Text("Sin interés")})
-                }
-                OutlinedTextField(count, { count = it }, label = { Text("N° cuotas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true)
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = periodicity=="monthly", onClick={periodicity="monthly"}, label={Text("Mensual")})
-                    FilterChip(selected = periodicity=="biweekly", onClick={periodicity="biweekly"}, label={Text("Quincenal")})
-                    FilterChip(selected = periodicity=="weekly", onClick={periodicity="weekly"}, label={Text("Semanal")})
-                }
-                OutlinedTextField(startDate, { startDate = it }, label = { Text("Inicio (YYYY-MM-DD)") }, singleLine = true)
-                OutlinedTextField(lateFee, { lateFee = it }, label = { Text("Mora %") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
-                OutlinedTextField(notes, { notes = it }, label = { Text("Notas") })
+                OutlinedTextField(value = installmentsCount, onValueChange = { installmentsCount = it }, label = { Text("Número de cuotas") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number), singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(value = notes, onValueChange = { notes = it }, label = { Text("Notas (opcional)") }, modifier = Modifier.fillMaxWidth())
             }
-        }
+        },
+        confirmButton = {
+            Button(
+                onClick = {
+                    onSave(
+                        CreateDebtRequest(
+                            direction = direction,
+                            personName = personName,
+                            principalAmount = principal,
+                            currency = currency,
+                            interestRatePercent = interestRate,
+                            rateBase = rateBase,
+                            interestType = interestType,
+                            installmentsCount = installmentsCount.toIntOrNull() ?: 12,
+                            periodicity = "monthly",
+                            startDate = startDate,
+                            notes = notes.ifBlank { null }
+                        )
+                    )
+                },
+                enabled = personName.isNotBlank() && principal.toBigDecimalOrNull() != null
+            ) { Text("Guardar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
     )
 }
 
-private fun statusEs(status: String): String = when (status) {
-    "pending" -> "Pendiente"
-    "paid" -> "Pagada"
-    "late" -> "Atrasada"
-    else -> status
+@Composable
+private fun PayDebtDialog(
+    debt: DebtDto,
+    suggestedRate: String,
+    onDismiss: () -> Unit,
+    onPay: (String, String, String, String) -> Unit
+) {
+    val unpaid = debt.installments.filter { it.status != "paid" }
+    var selectedInstallment by remember { mutableStateOf(unpaid.firstOrNull()?.uuid ?: "") }
+    var amount by remember { mutableStateOf(unpaid.firstOrNull()?.amount ?: debt.installmentAmount.orEmpty()) }
+    var currency by remember { mutableStateOf("USD") }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text("Registrar pago") },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                Text(debt.personName, style = MaterialTheme.typography.titleSmall)
+                Text("Saldo: ${money(debt.remainingAmount, debt.currency)}")
+                if (unpaid.isEmpty()) {
+                    Text("No hay cuotas pendientes. El saldo se abonará a la deuda.", style = MaterialTheme.typography.bodySmall)
+                } else {
+                    unpaid.forEach {
+                        FilterChip(
+                            selected = selectedInstallment == it.uuid,
+                            onClick = {
+                                selectedInstallment = it.uuid
+                                amount = it.amount
+                            },
+                            label = { Text("Cuota ${it.number}") }
+                        )
+                    }
+                }
+                OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Monto del pago") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true, modifier = Modifier.fillMaxWidth())
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf("USD", "VES").forEach { c -> FilterChip(selected = currency == c, onClick = { currency = c }, label = { Text(c) }) }
+                }
+            }
+        },
+        confirmButton = {
+            Button(
+                onClick = { onPay(selectedInstallment, amount, currency, suggestedRate) },
+                enabled = amount.toBigDecimalOrNull() != null
+            ) { Text("Pagar") }
+        },
+        dismissButton = { TextButton(onClick = onDismiss) { Text("Cancelar") } }
+    )
 }
 
-private fun formatMoney(value: Double, currency: String): String {
-    val nf = NumberFormat.getNumberInstance(Locale("es", "VE")).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }
-    val symbol = when (currency.uppercase()) { "USD" -> "US$"; "EUR" -> "€"; "VES" -> "Bs."; else -> currency }
-    return "$symbol ${nf.format(value)}"
+private fun money(value: String?, currency: String): String {
+    val amount = value?.toBigDecimalOrNull() ?: return "-"
+    val nf = NumberFormat.getNumberInstance(Locale("es", "VE")).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }
+    return "$currency ${nf.format(amount.setScale(2, RoundingMode.HALF_UP))}"
 }

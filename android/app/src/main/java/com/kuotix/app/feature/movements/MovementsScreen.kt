@@ -3,17 +3,14 @@ package com.kuotix.app.feature.movements
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.MaterialTheme
@@ -34,6 +31,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.kuotix.app.core.database.TransactionEntity
+import com.kuotix.app.ui.components.AppCard
+import com.kuotix.app.ui.components.EmptyState
+import com.kuotix.app.ui.components.ScreenHeader
 import java.text.NumberFormat
 import java.util.Locale
 
@@ -52,30 +52,48 @@ fun MovementsScreen(viewModel: MovementsViewModel) {
     }
 
     Scaffold(
-        floatingActionButton = { FloatingActionButton(onClick = { editing = null; showForm = true }) { Text("+") } },
+        floatingActionButton = {
+            FloatingActionButton(onClick = { editing = null; showForm = true }) { Text("+") }
+        },
         snackbarHost = { SnackbarHost(snackbar) }
     ) { padding ->
-        Column(Modifier.fillMaxSize().padding(padding).padding(16.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Movimientos", style = MaterialTheme.typography.headlineSmall)
-                TextButton(onClick = viewModel::syncNow, enabled = !state.loading) { Text(if (state.loading) "Sincronizando..." else "Sincronizar") }
-            }
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(padding)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            ScreenHeader(
+                title = "Movimientos",
+                subtitle = "Ingresos y gastos guardados en tu dispositivo.",
+                action = {
+                    TextButton(onClick = viewModel::syncNow, enabled = !state.loading) {
+                        Text(if (state.loading) "Sincronizando..." else "Sincronizar")
+                    }
+                }
+            )
+
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 FilterChip(selected = state.filterType == null, onClick = { viewModel.setFilter(null) }, label = { Text("Todos") })
                 FilterChip(selected = state.filterType == "income", onClick = { viewModel.setFilter("income") }, label = { Text("Ingresos") })
                 FilterChip(selected = state.filterType == "expense", onClick = { viewModel.setFilter("expense") }, label = { Text("Gastos") })
             }
-            Spacer(Modifier.height(8.dp))
 
             if (state.transactions.isEmpty()) {
-                Text("No hay movimientos todavía.", style = MaterialTheme.typography.bodyMedium)
+                EmptyState(
+                    title = "No hay movimientos todavía",
+                    message = "Toca + para registrar el primero.",
+                    actionLabel = "Nuevo movimiento",
+                    onAction = { editing = null; showForm = true }
+                )
             } else {
                 LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     items(state.transactions, key = { it.uuid }) { tx ->
-                        val cat = state.categories.firstOrNull { it.uuid == tx.categoryUuid }
+                        val categoryName = state.categories.firstOrNull { it.uuid == tx.categoryUuid }?.name
                         TransactionCard(
                             tx = tx,
-                            categoryName = cat?.name,
+                            categoryName = categoryName,
                             onEdit = { editing = tx; showForm = true },
                             onDelete = { viewModel.deleteTransaction(tx.uuid) }
                         )
@@ -98,23 +116,41 @@ fun MovementsScreen(viewModel: MovementsViewModel) {
 }
 
 @Composable
-private fun TransactionCard(tx: TransactionEntity, categoryName: String?, onEdit: () -> Unit, onDelete: () -> Unit) {
-    val ve = Locale("es", "VE")
-    val nf = NumberFormat.getNumberInstance(ve).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }
+private fun TransactionCard(
+    tx: TransactionEntity,
+    categoryName: String?,
+    onEdit: () -> Unit,
+    onDelete: () -> Unit
+) {
+    val nf = NumberFormat.getNumberInstance(Locale("es", "VE")).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }
     val amount = tx.amount.toBigDecimalOrNull()
-    Card(Modifier.fillMaxWidth()) {
-        Column(Modifier.padding(12.dp)) {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Text(if (tx.type == "income") "Ingreso" else "Gasto", style = MaterialTheme.typography.titleSmall)
-                Text("${tx.currency} ${if (amount != null) nf.format(amount) else tx.amount}", style = MaterialTheme.typography.titleMedium)
-            }
-            Text(categoryName ?: "Sin categoría", style = MaterialTheme.typography.bodySmall)
-            if (!tx.note.isNullOrBlank()) Text(tx.note!!, style = MaterialTheme.typography.bodySmall)
-            Text(if (tx.pendingSync) "Pendiente de sincronizar" else "Sincronizado", style = MaterialTheme.typography.labelSmall)
-            Row {
-                TextButton(onClick = onEdit) { Text("Editar") }
-                TextButton(onClick = onDelete) { Text("Eliminar") }
-            }
+
+    AppCard(modifier = Modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Text(if (tx.type == "income") "Ingreso" else "Gasto", style = MaterialTheme.typography.titleSmall)
+            Text(
+                "${tx.currency} ${if (amount != null) nf.format(amount) else tx.amount}",
+                style = MaterialTheme.typography.titleMedium
+            )
+        }
+        Text(categoryName ?: "Sin categoría", style = MaterialTheme.typography.bodySmall)
+        if (!tx.note.isNullOrBlank()) {
+            Text(tx.note!!, style = MaterialTheme.typography.bodySmall)
+        }
+        Text(
+            if (tx.pendingSync) "Pendiente de sincronizar" else "Sincronizado",
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant
+        )
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+            TextButton(onClick = onEdit) { Text("Editar") }
+            TextButton(onClick = onDelete) { Text("Eliminar") }
         }
     }
 }
@@ -139,13 +175,25 @@ private fun TransactionFormDialog(
                     FilterChip(selected = type == "expense", onClick = { type = "expense" }, label = { Text("Gasto") })
                     FilterChip(selected = type == "income", onClick = { type = "income" }, label = { Text("Ingreso") })
                 }
-                OutlinedTextField(value = amount, onValueChange = { amount = it }, label = { Text("Monto") }, keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal), singleLine = true)
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    label = { Text("Monto") },
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth()
+                )
                 Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     listOf("USD", "EUR", "VES").forEach { c ->
                         FilterChip(selected = currency == c, onClick = { currency = c }, label = { Text(c) })
                     }
                 }
-                OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Nota (opcional)") })
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Nota (opcional)") },
+                    modifier = Modifier.fillMaxWidth()
+                )
             }
         },
         confirmButton = { Button(onClick = { onSave(type, amount, currency, note) }) { Text("Guardar") } },

@@ -47,6 +47,7 @@ import com.kuotix.app.feature.home.HomeViewModel
 import com.kuotix.app.feature.movements.MovementsScreen
 import com.kuotix.app.feature.movements.MovementsViewModel
 import com.kuotix.app.feature.settings.SettingsScreen
+import com.kuotix.app.feature.settings.SettingsViewModel
 import com.kuotix.app.feature.admin.AdminScreen
 import com.kuotix.app.feature.admin.AdminViewModel
 import kotlinx.coroutines.launch
@@ -126,7 +127,8 @@ fun AppNavigation(authRepository: AuthRepository) {
                             }
                         },
                         icon = { Icon(item.icon, contentDescription = item.label) },
-                        label = { Text(item.label) }
+                        label = { Text(item.label) },
+                        alwaysShowLabel = false
                     )
                 }
             }
@@ -143,7 +145,9 @@ fun AppNavigation(authRepository: AuthRepository) {
             composable(Dest.Debts.route) { val debtsVm: DebtsViewModel = hiltViewModel(); DebtsScreen(viewModel = debtsVm) }
             composable(Dest.Admin.route) { val adminVm: AdminViewModel = hiltViewModel(); AdminScreen(viewModel = adminVm) }
             composable(Dest.Settings.route) {
+                val settingsVm: SettingsViewModel = hiltViewModel()
                 SettingsScreen(
+                    viewModel = settingsVm,
                     userName = authRepository.getUserName(),
                     userEmail = authRepository.getUserEmail(),
                     role = authRepository.getRole(),

@@ -2,22 +2,26 @@ package com.kuotix.app.feature.settings
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kuotix.app.ui.components.AppCard
+import com.kuotix.app.ui.components.ScreenHeader
+import com.kuotix.app.ui.components.SecondaryButton
+import com.kuotix.app.ui.components.ThemeSelector
 
 @Composable
 fun SettingsScreen(
+    viewModel: SettingsViewModel,
     userName: String?,
     userEmail: String?,
     role: String?,
@@ -25,45 +29,48 @@ fun SettingsScreen(
     onLogout: () -> Unit,
     onOpenAdmin: (() -> Unit)? = null
 ) {
+    val theme by viewModel.theme.collectAsState()
+
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .verticalScroll(rememberScrollState())
             .padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
-        Text("Ajustes", style = MaterialTheme.typography.headlineSmall)
+        ScreenHeader(
+            title = "Ajustes",
+            subtitle = "Personaliza Kuotix y gestiona tu cuenta."
+        )
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("Cuenta", style = MaterialTheme.typography.titleMedium)
-                Text("Nombre: ${userName ?: "-"}")
-                Text("Correo: ${userEmail ?: "-"}")
-                Text("Rol: ${role ?: "-"}")
-            }
+        ThemeSelector(
+            settings = theme,
+            onModeChange = viewModel::setThemeMode,
+            onPaletteChange = viewModel::setThemePalette
+        )
+
+        AppCard {
+            Text("Cuenta", style = MaterialTheme.typography.titleMedium)
+            Text("Nombre: ${userName ?: "-"}")
+            Text("Correo: ${userEmail ?: "-"}")
+            Text("Rol: ${role ?: "-"}")
         }
 
-        Card(Modifier.fillMaxWidth()) {
-            Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text("App", style = MaterialTheme.typography.titleMedium)
-                Text("Versión instalada: $versionLabel")
-                Text("Moneda base: USD (configurable en fases siguientes)")
-                Text("Notificaciones y seguridad activas")
-            }
+        AppCard {
+            Text("App", style = MaterialTheme.typography.titleMedium)
+            Text("Versión instalada: $versionLabel")
+            Text("Moneda base: USD")
+            Text("Notificaciones y seguridad activas")
         }
 
         if (role == "owner" && onOpenAdmin != null) {
-            Card(Modifier.fillMaxWidth()) {
-                Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Text("Administración", style = MaterialTheme.typography.titleMedium)
-                    Text("Gestiona dispositivos vinculados a las cuentas.")
-                    OutlinedButton(onClick = onOpenAdmin) { Text("Abrir dispositivos") }
-                }
+            AppCard {
+                Text("Administración", style = MaterialTheme.typography.titleMedium)
+                Text("Gestiona los dispositivos vinculados a las cuentas.")
+                OutlinedButton(onClick = onOpenAdmin) { Text("Abrir dispositivos") }
             }
         }
 
-        Spacer(Modifier.height(8.dp))
-        Button(onClick = onLogout, modifier = Modifier.fillMaxWidth()) {
-            Text("Cerrar sesión")
-        }
+        SecondaryButton(text = "Cerrar sesión", onClick = onLogout)
     }
 }

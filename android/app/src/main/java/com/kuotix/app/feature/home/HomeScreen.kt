@@ -10,9 +10,6 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -23,52 +20,80 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.kuotix.app.ui.components.AppCard
+import com.kuotix.app.ui.components.EmptyState
+import com.kuotix.app.ui.components.ErrorBanner
+import com.kuotix.app.ui.components.MetricCard
+import com.kuotix.app.ui.components.PrimaryButton
+import com.kuotix.app.ui.components.ScreenHeader
+import com.kuotix.app.ui.components.SectionHeader
 import java.text.NumberFormat
 import java.util.Locale
 
 @Composable
 fun HomeScreen(viewModel: HomeViewModel, onOpenMovements: () -> Unit = {}) {
     val state by viewModel.uiState.collectAsState()
-    val ve = Locale("es", "VE")
-    val nf = NumberFormat.getNumberInstance(ve).apply { minimumFractionDigits = 2; maximumFractionDigits = 2 }
+    val nf = NumberFormat.getNumberInstance(Locale("es", "VE")).apply {
+        minimumFractionDigits = 2
+        maximumFractionDigits = 2
+    }
 
     LazyColumn(
         modifier = Modifier.fillMaxSize().padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         item {
-            Text("Inicio", style = MaterialTheme.typography.headlineSmall)
-            if (state.userName.isNotBlank()) Text("Hola, ${state.userName}", style = MaterialTheme.typography.bodyMedium)
+            ScreenHeader(
+                title = "Inicio",
+                subtitle = if (state.userName.isNotBlank()) "Hola, ${state.userName}" else "Resumen de tus finanzas"
+            )
         }
+
         item {
-            Card(colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.secondary)) {
-                Column(Modifier.padding(16.dp)) {
-                    Text("Balance total", style = MaterialTheme.typography.titleMedium)
-                    Text("US$ 0,00", style = MaterialTheme.typography.headlineMedium)
-                    Text("Movimientos registrados: ${state.recentTransactions.size}${if (state.recentTransactions.size == 5) "+" else ""}", style = MaterialTheme.typography.bodySmall)
+            MetricCard(
+                label = "Balance total",
+                value = "US$ 0,00",
+                caption = "Movimientos registrados: ${state.recentTransactions.size}${if (state.recentTransactions.size == 5) "+" else ""}"
+            )
+        }
+
+        item {
+            AppCard {
+                SectionHeader(
+                    title = "Tasas del día",
+                    action = { TextButton(onClick = viewModel::refresh) { Text("Actualizar") } }
+                )
+                if (state.offlineNotice != null) {
+                    Text(
+                        state.offlineNotice!!,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                    )
+                }
+                if (state.syncMessage != null) {
+                    Text(state.syncMessage!!, style = MaterialTheme.typography.bodySmall)
+                }
+                if (state.error != null) {
+                    ErrorBanner(message = state.error!!, onRetry = viewModel::refresh)
+                }
+                if (state.loading && state.rates.isEmpty()) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.Center) {
+                        CircularProgressIndicator()
+                    }
+                } else if (state.rates.isEmpty() && state.error == null) {
+                    EmptyState("Sin tasas guardadas", "Conéctate para cargar las últimas tasas.")
                 }
             }
         }
-        item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Tasas del día", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = viewModel::refresh) { Text("Actualizar") }
-            }
-            if (state.offlineNotice != null) Text(state.offlineNotice!!, color = MaterialTheme.colorScheme.tertiary, style = MaterialTheme.typography.bodySmall)
-            if (state.error != null) Text(state.error!!, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall)
-            if (state.syncMessage != null) Text(state.syncMessage!!, style = MaterialTheme.typography.bodySmall)
-        }
-        if (state.loading && state.rates.isEmpty()) {
-            item { Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) { CircularProgressIndicator() } }
-        }
-        if (!state.loading && state.rates.isEmpty() && state.error == null) {
-            item { Text("No hay tasas guardadas todavía.", style = MaterialTheme.typography.bodyMedium) }
-        }
+
         items(state.rates) { rate ->
-            val symbol = when (rate.currency.uppercase()) { "USD" -> "US$"; "EUR" -> "€"; else -> rate.currency }
-            Card(Modifier.fillMaxWidth()) {
-                Row(Modifier.fillMaxWidth().padding(16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column {
+            AppCard {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Column(Modifier.weight(1f)) {
                         Text("${rate.currency} · ${rate.name ?: rate.source}", style = MaterialTheme.typography.titleSmall)
                         Text("Fuente: ${rate.source}", style = MaterialTheme.typography.bodySmall)
                     }
@@ -79,30 +104,48 @@ fun HomeScreen(viewModel: HomeViewModel, onOpenMovements: () -> Unit = {}) {
                 }
             }
         }
+
         item {
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                Text("Movimientos recientes", style = MaterialTheme.typography.titleMedium)
-                TextButton(onClick = onOpenMovements) { Text("Ver todos") }
-            }
+            SectionHeader(
+                title = "Movimientos recientes",
+                action = { TextButton(onClick = onOpenMovements) { Text("Ver todos") } }
+            )
         }
+
         if (state.recentTransactions.isEmpty()) {
-            item { Text("Sin movimientos aún.", style = MaterialTheme.typography.bodyMedium) }
+            item {
+                EmptyState(
+                    title = "Sin movimientos aún",
+                    message = "Registra tu primer ingreso o gasto.",
+                    actionLabel = "Registrar movimiento",
+                    onAction = onOpenMovements
+                )
+            }
         } else {
             items(state.recentTransactions) { tx ->
-                Card(Modifier.fillMaxWidth()) {
-                    Row(Modifier.fillMaxWidth().padding(12.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                AppCard {
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
                         Column {
                             Text(if (tx.type == "income") "Ingreso" else "Gasto", style = MaterialTheme.typography.titleSmall)
-                            Text(if (tx.pendingSync) "Pendiente de sincronizar" else "Sincronizado", style = MaterialTheme.typography.bodySmall)
+                            Text(
+                                if (tx.pendingSync) "Pendiente de sincronizar" else "Sincronizado",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                         }
-                        Text("${tx.currency} ${tx.amount}", style = MaterialTheme.typography.bodyLarge)
+                        Text("${tx.currency} ${tx.amount}", style = MaterialTheme.typography.titleMedium)
                     }
                 }
             }
         }
+
         item {
-            Button(onClick = onOpenMovements, modifier = Modifier.fillMaxWidth()) { Text("Registrar movimiento") }
-            Spacer(Modifier.height(24.dp))
+            Spacer(Modifier.height(4.dp))
+            PrimaryButton(text = "Registrar movimiento", onClick = onOpenMovements)
         }
     }
 }

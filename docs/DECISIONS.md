@@ -71,4 +71,12 @@ Registro de decisiones y supuestos tomados durante la implementación. Se actual
 - App: flavor `github` consulta la versión al abrir y al volver a primer plano (máximo cada 6 h), diálogo global con notas, «Actualizar ahora» y «Más tarde» (silencia 12 h). Si la versión instalada es menor que `min_version_code`, el diálogo es obligatorio y no ofrece «Más tarde».
 - Descarga con Retrofit stream, verificación SHA-256 antes de instalar e instalación vía `PackageInstaller`; si falta permiso de fuentes desconocidas se abre Ajustes y la instalación continúa al volver. La petición de descarga no envía token de la app (`X-Kuotix-No-Auth`).
 - Flavor `play` mantiene `ENABLE_SELF_UPDATE=false`: no consulta ni muestra actualizaciones. Ajustes muestra siempre «Versión instalada: <name> (<code>)».
-- No se ejecutó un release real de GitHub con keystore de producción; se verificó con release local falso vía webhook: diálogo opcional/obligatorio y endpoint público. La instalación final con APK firmado queda pendiente de validación en un release real.
+- Release real `v1.0.0` publicado con APK firmado y SHA-256 (workflow `49580019697`). Webhook de CI omitido por backend en `localhost`; notificación aplicada manualmente con `200` y `/api/app/version` actualizado. Firma verificada: `CN=Kuotix`, cert SHA-256 `f580a1a4...f3bf5d346`. Queda pendiente la instalación OTA real con versión superior.
+
+## Fase 7 (en progreso)
+- Rediseño global minimalista: design system compartido en `ui/components/DesignSystem.kt` (cabeceras, tarjetas, botones, métricas, estados vacíos y banner de error) aplicado a inicio, movimientos, monedas, deudas, administración, ajustes y autenticación. Diálogos de actualización ya usaban `MaterialTheme` y se conservan.
+- Selector en **Ajustes → Apariencia**: modo `SYSTEM/LIGHT/DARK` y paletas fijas `KUOTIX/MENTA/VIOLETA/AMBAR`, cada una con esquema claro y oscuro completo (primario, contenedores, superficies, error, outline).
+- Preferencias en DataStore independiente `kuotix_theme_prefs` (`theme_mode`, `theme_palette`), expuestas como `Flow<ThemeSettings>` y conectadas en `MainActivity` antes de `AppNavigation`. No se mezclan con `UpdateStore` ni con `EncryptedSharedPreferences` de sesión.
+- `ThemeRules.useDarkTheme` decide el esquema; `values-night/themes.xml` acompaña al sistema cuando el modo es `SYSTEM`.
+- No se usa dynamic color de Material You: las cuatro paletas son deterministas y se verifican con pruebas unitarias puras (`ThemeRulesTest`).
+- Se mantuvieron ViewModels y lógica de negocio intactos; solo se adaptaron las pantallas a sus APIs reales durante el rediseño. Supuesto: las deudas se filtran por `progressPaid` (100% = pagada) y los pagos se registran por cuota, según la API existente.

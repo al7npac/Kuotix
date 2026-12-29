@@ -4,7 +4,7 @@ Monorepo de **Kuotix**: app de finanzas personales (Android nativa, Kotlin) + ba
 
 ## Estado
 
-Fases 0 a 6 implementadas. Fase 7 pendiente de revisión.
+Fase 7 implementada (pendiente de revisión).
 
 ## Estructura
 
@@ -60,6 +60,13 @@ Flavors:
 - `github`: incluye actualización automática desde el release de GitHub.
 - `play`: sin actualización automática.
 
+Apariencia (Fase 7):
+
+- Modo `Sistema`, `Claro` u `Oscuro`, seleccionable en **Ajustes → Apariencia**.
+- Cuatro paletas fijas con variante clara y oscura: `Kuotix`, `Menta`, `Violeta` y `Ámbar`.
+- La preferencia se guarda en DataStore (`kuotix_theme_prefs`) y se aplica en `MainActivity` antes de dibujar Compose; el tema XML `values-night` acompaña el cambio de sistema.
+- Componentes compartidos (`ui/components/DesignSystem.kt`) dan estilo minimalista a inicio, movimientos, monedas, deudas, dispositivos, ajustes, login y diálogos.
+
 Build y pruebas desde terminal:
 
 ```powershell
@@ -98,7 +105,7 @@ Variables del repositorio:
 
 La app con flavor `github` consulta la versión al abrir y al volver a primer plano (máximo cada 6 horas), muestra el diálogo con notas, permite silenciar 12 horas y fuerza la actualización cuando la versión instalada es menor que `min_version_code`. La descarga verifica SHA-256 antes de instalar con `PackageInstaller`.
 
-Pendiente de verificación: un release real de GitHub con keystore de producción y la instalación final del APK firmado. La firma local se validó con `assembleGithubRelease`; el flujo de actualización se validó con un release simulado vía webhook y se restauró a la versión local base.
+Release real publicado: `v1.0.0` (https://github.com/al7npac/Kuotix/releases/tag/v1.0.0), con APK firmado y SHA-256 verificado. El workflow exitoso fue `49580019697`. El webhook de CI se omitió por no existir URL pública; la notificación se aplicó manualmente con firma HMAC y `/api/app/version` ya apunta a la release. Pendiente de verificación: la instalación OTA real en el dispositivo con una versión superior y la configuración del webhook en el deployment.
 
 ## Notas
 

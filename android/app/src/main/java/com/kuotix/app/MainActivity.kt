@@ -12,6 +12,8 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.lifecycle.lifecycleScope
+import com.kuotix.app.core.theme.ThemeSettings
+import com.kuotix.app.core.theme.ThemeStore
 import com.kuotix.app.core.update.UpdateManager
 import com.kuotix.app.data.repository.AuthRepository
 import com.kuotix.app.feature.update.UpdateDialog
@@ -28,15 +30,18 @@ class MainActivity : ComponentActivity() {
 
     @Inject lateinit var updateManager: UpdateManager
 
+    @Inject lateinit var themeStore: ThemeStore
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         enableEdgeToEdge()
         setContent {
             val updateState by updateManager.state.collectAsState()
+            val themeSettings by themeStore.settings.collectAsState(initial = ThemeSettings())
             val scope = rememberCoroutineScope()
             val context = LocalContext.current
 
-            KuotixTheme {
+            KuotixTheme(settings = themeSettings) {
                 Box(Modifier.fillMaxSize()) {
                     AppNavigation(authRepository = authRepository)
                     UpdateDialog(
