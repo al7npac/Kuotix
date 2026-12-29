@@ -1,6 +1,8 @@
 package com.kuotix.app.feature.home
 
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -8,11 +10,21 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Add
+import androidx.compose.material.icons.filled.DateRange
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Work
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -28,6 +40,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kuotix.app.core.finance.Money
@@ -36,17 +49,21 @@ import com.kuotix.app.feature.main.MainUiState
 import com.kuotix.app.feature.main.MainViewModel
 import com.kuotix.app.feature.main.SalaryModal
 import com.kuotix.app.feature.main.TransactionModal
+import com.kuotix.app.feature.main.currentMonthLabel
 import com.kuotix.app.feature.main.dueLabel
 import com.kuotix.app.feature.main.frequencyLabel
 import com.kuotix.app.ui.components.AppCard
 import com.kuotix.app.ui.components.EmptyState
+import com.kuotix.app.ui.components.IconTile
 import com.kuotix.app.ui.components.InlineMessage
-import com.kuotix.app.ui.components.PrimaryButton
+import com.kuotix.app.ui.components.MetricTile
 import com.kuotix.app.ui.components.Pill
-import com.kuotix.app.ui.components.SectionTitle
-import com.kuotix.app.ui.components.SecondaryButton
+import com.kuotix.app.ui.components.PillShape
+import com.kuotix.app.ui.components.TileShape
+import com.kuotix.app.ui.components.TipStrip
 import com.kuotix.app.ui.theme.LocalKuotixPalette
 import kotlinx.coroutines.launch
+import java.math.BigDecimal
 
 @Composable
 fun HomeScreen(
@@ -54,6 +71,7 @@ fun HomeScreen(
     state: MainUiState,
     privacy: Boolean,
     onOpenMovements: () -> Unit,
+    onOpenDebts: () -> Unit,
     onOpenSettings: () -> Unit
 ) {
     val p = LocalKuotixPalette.current
@@ -64,7 +82,7 @@ fun HomeScreen(
 
     val dash = state.dashboard
     Column(
-        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 10.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
         state.error?.let { InlineMessage(it, isError = true, onDismiss = viewModel::dismissError) }
@@ -84,135 +102,170 @@ fun HomeScreen(
         val summary = dash.summary
         val balance = Money.bd(summary.balanceUsd)
         val bcv = Money.bcvRate(dash.rates)
+        val mainCurrency = dash.profile.mainCurrency.uppercase()
+        val useVes = mainCurrency == "VES"
 
-        // Saldo consolidado
-        AppCard(accent = p.accent) {
-            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
-                Text("Saldo consolidado", style = MaterialTheme.typography.labelLarge, color = p.muted)
-                IconButton(onClick = { viewModel.setPrivacy(!privacy) }) {
-                    Icon(
-                        if (privacy) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
-                        contentDescription = if (privacy) "Mostrar saldos" else "Ocultar saldos"
+        // Saldo disponible + 3 acciones rápidas
+        Card(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(24.dp),
+            colors = CardDefaults.cardColors(containerColor = p.accent, contentColor = Color.White)
+        ) {
+            Box(Modifier.fillMaxWidth()) {
+                Box(
+                    Modifier.align(Alignment.TopEnd).padding(end = 12.dp)
+                        .size(120.dp).background(Color.White.copy(alpha = 0.10f), CircleShape)
+                )
+                Box(
+                    Modifier.align(Alignment.BottomStart).padding(start = 12.dp)
+                        .size(100.dp).background(Color.White.copy(alpha = 0.10f), CircleShape)
+                )
+                Column(Modifier.fillMaxWidth().padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.SpaceBetween) {
+                        Text(
+                            "SALDO DISPONIBLE",
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White.copy(alpha = 0.90f)
+                        )
+                        IconButton(onClick = { viewModel.setPrivacy(!privacy) }) {
+                            Icon(
+                                if (privacy) Icons.Filled.VisibilityOff else Icons.Filled.Visibility,
+                                contentDescription = if (privacy) "Mostrar saldos" else "Ocultar saldos",
+                                tint = Color.White
+                            )
+                        }
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        val primary = if (useVes) Money.toVes(balance, bcv) else balance
+                        Text(
+                            Money.format(primary, mainCurrency, privacy),
+                            style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.ExtraBold),
+                            color = Color.White
+                        )
+                        Text(
+                            mainCurrency,
+                            style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                            color = Color.White,
+                            modifier = Modifier.background(Color.White.copy(alpha = 0.18f), TileShape).padding(horizontal = 8.dp, vertical = 3.dp)
+                        )
+                    }
+                    Text(
+                        if (useVes) "≈ ${Money.formatUsd(balance, privacy)} USD (a tasa BCV)"
+                        else "≈ ${Money.format(Money.toVes(balance, bcv), "VES", privacy)} (a tasa BCV)",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Color.White.copy(alpha = 0.90f)
                     )
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        QuickAction(
+                            "+ Ingreso",
+                            containerColor = Color.White,
+                            contentColor = p.accent,
+                            modifier = Modifier.weight(1f)
+                        ) { txModal = "income" }
+                        QuickAction(
+                            "- Gasto",
+                            containerColor = Color.White.copy(alpha = 0.20f),
+                            contentColor = Color.White,
+                            modifier = Modifier.weight(1f)
+                        ) { txModal = "expense" }
+                        QuickAction(
+                            "Préstamo",
+                            containerColor = p.warning,
+                            contentColor = p.onBackground,
+                            modifier = Modifier.weight(1f)
+                        ) { loanModal = true }
+                    }
                 }
             }
-            Text(
-                Money.formatUsd(balance, privacy),
-                style = MaterialTheme.typography.headlineLarge.copy(fontWeight = FontWeight.Bold),
-                color = p.onBackground
-            )
-            Text(
-                "Aprox. ${Money.format(Money.toVes(balance, bcv), "VES", privacy)} · BCV Bs. ${Money.formatNumber(bcv)}",
-                style = MaterialTheme.typography.bodySmall,
-                color = p.muted
-            )
-            Spacer(Modifier.height(4.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                PrimaryButton("+ Ingreso", onClick = { txModal = "income" }, modifier = Modifier.weight(1f))
-                PrimaryButton(
-                    "- Gasto",
-                    onClick = { txModal = "expense" },
-                    modifier = Modifier.weight(1f),
-                    containerColor = p.danger
-                )
-            }
-            SecondaryButton("Préstamo", onClick = { loanModal = true })
         }
 
-        // Sueldo fijo
+        // Sueldo fijo compacto
         val activeSalaries = dash.salaries.filter { it.active }
-        SectionTitle("Sueldos fijos", "Gestionar") { onOpenSettings() }
         if (activeSalaries.isEmpty()) {
             AppCard {
-                Text(
-                    "No tienes sueldos fijos registrados.",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = p.muted
-                )
-                TextButton(onClick = { salaryModal = true }) { Text("+ Añadir sueldo fijo") }
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    IconTile(icon = Icons.Filled.Work, color = p.muted, softColor = p.background)
+                    Column(Modifier.weight(1f)) {
+                        Text("Sueldo Fijo no configurado", style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold))
+                        Text("Semanal, quincenal o mensual", style = MaterialTheme.typography.bodySmall, color = p.muted)
+                    }
+                    SmallAction("+ Configurar") { salaryModal = true }
+                }
             }
         } else {
             activeSalaries.forEach { salary ->
                 AppCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        IconTile(icon = Icons.Filled.DateRange)
                         Column(Modifier.weight(1f)) {
-                            Text(salary.name, style = MaterialTheme.typography.titleSmall)
                             Text(
-                                "${frequencyLabel(salary.frequency)} · día ${salary.payDay}" +
-                                    if (!salary.account.isNullOrBlank()) " · ${salary.account}" else "",
-                                style = MaterialTheme.typography.bodySmall,
+                                "SUELDO ${frequencyLabel(salary.frequency).uppercase()}",
+                                style = MaterialTheme.typography.labelMedium,
                                 color = p.muted
                             )
+                            Text(
+                                "${Money.format(Money.bd(salary.amount), salary.currency, privacy)} · día ${salary.payDay}",
+                                style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold)
+                            )
                         }
-                        Text(
-                            Money.format(Money.bd(salary.amount), salary.currency, privacy),
-                            style = MaterialTheme.typography.titleSmall,
-                            color = p.accent
-                        )
+                        SmallAction("Cobrar ahora") { scope.launch { viewModel.collectSalary(salary.uuid) } }
+                        IconButton(onClick = { salaryModal = true }) {
+                            Icon(Icons.Filled.Add, "Configurar sueldos", tint = p.muted)
+                        }
                     }
-                    PrimaryButton("Cobrar ahora", onClick = { scope.launch { viewModel.collectSalary(salary.uuid) } })
                 }
             }
         }
 
-        // Próximos vencimientos (7 días)
-        SectionTitle("Próximos vencimientos")
-        if (dash.upcoming.isEmpty()) {
-            AppCard {
-                Text("No hay vencimientos en los próximos 7 días.", style = MaterialTheme.typography.bodySmall, color = p.muted)
+        // Apartado inteligente
+        val weeklyNeeded = dash.upcoming
+            .filter { it.daysLeft <= 7 }
+            .fold(Money.ZERO) { acc, u -> acc + Money.bd(u.amountUsd) }
+        TipStrip(
+            title = "Apartado inteligente",
+            body = if (weeklyNeeded > Money.ZERO) {
+                "Tienes ${Money.formatUsd(weeklyNeeded, privacy)} comprometidos esta semana en cuotas. " +
+                    "Aparta ese monto (${Money.format(Money.toVes(weeklyNeeded, bcv), "VES", privacy)}) antes de gastar."
+            } else {
+                "¡Excelente! No tienes cuotas urgentes para los próximos 7 días. Buen momento para ahorrar."
             }
-        } else {
-            dash.upcoming.forEach { item ->
-                AppCard {
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
-                        Column(Modifier.weight(1f)) {
-                            Text(item.title, style = MaterialTheme.typography.titleSmall)
-                            Text(
-                                "Cuota ${item.number} · ${dueLabel(item.daysLeft, item.dueDate)}",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = if (item.daysLeft <= 1) p.warning else p.muted
-                            )
-                        }
-                        Text(
-                            Money.format(Money.bd(item.amount), item.currency, privacy),
-                            style = MaterialTheme.typography.titleSmall
-                        )
-                    }
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        Pill(
-                            text = if (item.daysLeft < 0) "Atrasada" else if (item.daysLeft <= 1) "Pronto" else "Programada",
-                            color = if (item.daysLeft <= 1) p.warning else p.accent,
-                            softColor = if (item.daysLeft <= 1) p.warningSoft else p.accentSoft
-                        )
-                        Spacer(Modifier.weight(1f))
-                        TextButton(onClick = {
-                            scope.launch {
-                                viewModel.payInstallment(item.debtUuid, item.installmentUuid, Money.bd(item.amount), item.currency)
-                            }
-                        }) { Text("Pagar") }
-                    }
-                }
-            }
-        }
+        )
 
         // Resumen del mes
         val income = Money.bd(summary.monthIncomeUsd)
         val expense = Money.bd(summary.monthExpenseUsd)
         val totalFlow = income + expense
-        val incomeRatio = if (totalFlow > Money.ZERO) (income / totalFlow).toFloat().coerceIn(0f, 1f) else 0f
+        val incomeWeight = if (totalFlow > Money.ZERO) income / totalFlow else BigDecimal.ZERO
+        val expenseWeight = if (totalFlow > Money.ZERO) BigDecimal.ONE - incomeWeight else BigDecimal.ZERO
         AppCard {
-            Text("Resumen del mes", style = MaterialTheme.typography.titleMedium)
-            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                Column {
-                    Text("Ingresos", style = MaterialTheme.typography.labelSmall, color = p.muted)
-                    Text(Money.formatUsd(income, privacy), color = p.accent, style = MaterialTheme.typography.titleSmall)
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                Text("Resumen del mes", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                Pill(text = currentMonthLabel(), color = p.muted, softColor = p.background)
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                MetricTile(
+                    label = "Ingresos",
+                    value = Money.formatUsd(income, privacy),
+                    valueColor = p.accent,
+                    softColor = p.accentSoft,
+                    modifier = Modifier.weight(1f)
+                )
+                MetricTile(
+                    label = "Gastos",
+                    value = Money.formatUsd(expense, privacy),
+                    valueColor = p.danger,
+                    softColor = p.dangerSoft,
+                    modifier = Modifier.weight(1f)
+                )
+            }
+            Row(Modifier.fillMaxWidth().height(10.dp).background(p.background, RoundedCornerShape(5.dp))) {
+                if (incomeWeight > Money.ZERO) {
+                    Box(Modifier.weight(incomeWeight.toFloat()).fillMaxWidth().background(p.accent))
                 }
-                Column(horizontalAlignment = Alignment.End) {
-                    Text("Gastos", style = MaterialTheme.typography.labelSmall, color = p.muted)
-                    Text(Money.formatUsd(expense, privacy), color = p.danger, style = MaterialTheme.typography.titleSmall)
+                if (expenseWeight > Money.ZERO) {
+                    Box(Modifier.weight(expenseWeight.toFloat()).fillMaxWidth().background(p.danger))
                 }
             }
-            LinearProgressIndicator(progress = { incomeRatio }, modifier = Modifier.fillMaxWidth().height(8.dp), color = p.accent, trackColor = p.dangerSoft)
             Text(
                 "Disponible neto del mes: ${Money.formatUsd(income - expense, privacy)}",
                 style = MaterialTheme.typography.bodySmall,
@@ -220,21 +273,56 @@ fun HomeScreen(
             )
         }
 
-        // Tip / Apartado inteligente
-        val apartado = dash.upcoming.fold(Money.ZERO) { acc, u -> acc + Money.bd(u.amountUsd) }
-        AppCard(accent = p.warning) {
-            Text("Apartado inteligente", style = MaterialTheme.typography.titleSmall, color = p.warning)
-            Text(
-                if (apartado > Money.ZERO) {
-                    "Tienes ${Money.formatUsd(apartado, privacy)} comprometidos en cuotas próximas. Apártalos en USD para no afectar tu saldo disponible."
-                } else {
-                    "Registra cuotas o préstamos para recibir sugerencias de apartado en USD."
-                },
-                style = MaterialTheme.typography.bodySmall
-            )
+        // Próximos vencimientos
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("Próximos vencimientos", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+                Pill(text = "${dash.upcoming.size}", color = p.warning, softColor = p.warningSoft)
+            }
+            TextButton(onClick = onOpenDebts) { Text("Ver todos", color = p.accent) }
+        }
+        AppCard {
+            if (dash.upcoming.isEmpty()) {
+                Text("¡Estás al día con todas tus cuotas!", style = MaterialTheme.typography.bodySmall, color = p.muted)
+            } else {
+                dash.upcoming.take(3).forEachIndexed { index, item ->
+                    if (index > 0) Spacer(Modifier.height(8.dp))
+                    val badge = platformBadge(item.platform, item.kind)
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        IconTile(label = badge.first, color = badge.second, softColor = badge.third)
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                "${item.platform ?: "Préstamo"} · ${item.title}",
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
+                                maxLines = 1
+                            )
+                            Text(
+                                "Cuota ${item.number} · ${dueLabel(item.daysLeft, item.dueDate)}",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = if (item.daysLeft <= 1) p.danger else p.muted
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(
+                                Money.format(Money.bd(item.amount), item.currency, privacy),
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold)
+                            )
+                            SmallAction("Pagar") {
+                                scope.launch {
+                                    viewModel.payInstallment(item.debtUuid, item.installmentUuid, Money.bd(item.amount), item.currency)
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
-        SectionTitle("Últimos movimientos", "Ver todos") { onOpenMovements() }
+        // Últimos movimientos
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+            Text("Últimos movimientos", style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+            TextButton(onClick = onOpenMovements) { Text("Ver todos", color = p.accent) }
+        }
         if (dash.transactions.isEmpty()) {
             EmptyState(
                 title = "Aún no hay movimientos",
@@ -243,38 +331,55 @@ fun HomeScreen(
                 onAction = { txModal = "income" }
             )
         } else {
-            dash.transactions.take(4).forEach { tx ->
-                val amount = Money.bd(tx.amount)
-                val usd = Money.toUsd(amount, Money.bd(tx.rateUsed), bcv)
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(Modifier.weight(1f)) {
-                        Text(tx.note?.substringBefore(" · ") ?: if (tx.type == "income") "Ingreso" else "Gasto", style = MaterialTheme.typography.bodyMedium)
-                        Text(
-                            "${tx.currency} · tasa ${Money.formatNumber(Money.bd(tx.rateUsed))}",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = p.muted
-                        )
+            AppCard {
+                dash.transactions.take(4).forEachIndexed { index, tx ->
+                    if (index > 0) Spacer(Modifier.height(10.dp))
+                    val amount = Money.bd(tx.amount)
+                    val rate = Money.bd(tx.rateUsed)
+                    val isIncome = tx.type == "income"
+                    val title = tx.note?.substringBefore(" · ") ?: if (isIncome) "Ingreso" else "Gasto"
+                    val account = tx.note?.substringAfter(" · ", "")?.takeIf { it.isNotBlank() && it != tx.note }
+                    val soft = if (isIncome) p.accentSoft else p.background
+                    val tint = if (isIncome) p.accent else p.muted
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                        IconTile(label = title.take(1), color = tint, softColor = soft)
+                        Column(Modifier.weight(1f)) {
+                            Text(title, style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+                            Text(
+                                listOfNotNull(account, tx.currency, "Tasa Bs. ${Money.formatNumber(rate)}").joinToString(" · "),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.muted
+                            )
+                        }
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(
+                                (if (isIncome) "+" else "-") + Money.format(amount, tx.currency, privacy),
+                                color = if (isIncome) p.accent else p.danger,
+                                style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.ExtraBold)
+                            )
+                            if (!tx.currency.equals("VES", true)) {
+                                Text(
+                                    Money.format(Money.toVes(amount, rate), "VES", privacy),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = p.muted
+                                )
+                            }
+                        }
                     }
-                    Text(
-                        (if (tx.type == "income") "+" else "-") + Money.format(amount, tx.currency, privacy),
-                        color = if (tx.type == "income") p.accent else p.danger,
-                        style = MaterialTheme.typography.bodyMedium
-                    )
                 }
-                Text("Equiv. USD ${Money.formatNumber(usd)}", style = MaterialTheme.typography.labelSmall, color = p.muted)
             }
         }
     }
 
     if (dash != null) txModal?.let { type ->
         androidx.compose.runtime.key(type) {
-        TransactionModal(
-            initialType = type,
-            rates = dash.rates,
-            defaultSource = dash.profile.defaultRateSource,
-            onSave = { t, a, c, n, acc -> viewModel.addTransaction(t, a, c, n, acc) },
-            onDismiss = { txModal = null }
-        )
+            TransactionModal(
+                initialType = type,
+                rates = dash.rates,
+                defaultSource = dash.profile.defaultRateSource,
+                onSave = { t, a, c, n, acc -> viewModel.addTransaction(t, a, c, n, acc) },
+                onDismiss = { txModal = null }
+            )
         }
     }
     if (loanModal && dash != null) {
@@ -294,5 +399,47 @@ fun HomeScreen(
             },
             onDismiss = { salaryModal = false }
         )
+    }
+}
+
+@Composable
+private fun QuickAction(
+    text: String,
+    containerColor: Color,
+    contentColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit
+) {
+    Button(
+        onClick = onClick,
+        modifier = modifier.height(40.dp),
+        shape = TileShape,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = containerColor, contentColor = contentColor)
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.ExtraBold), maxLines = 1)
+    }
+}
+
+@Composable
+private fun SmallAction(text: String, onClick: () -> Unit) {
+    val p = LocalKuotixPalette.current
+    Button(
+        onClick = onClick,
+        shape = PillShape,
+        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 10.dp, vertical = 2.dp),
+        colors = ButtonDefaults.buttonColors(containerColor = p.accent, contentColor = p.onAccent)
+    ) {
+        Text(text, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold), maxLines = 1)
+    }
+}
+
+@Composable
+private fun platformBadge(platform: String?, kind: String): Triple<String, Color, Color> {
+    val p = LocalKuotixPalette.current
+    return when {
+        platform.equals("Cashea", true) -> Triple("C", p.warning, p.warningSoft)
+        kind == "loan" -> Triple("P", p.danger, p.dangerSoft)
+        else -> Triple(platform?.take(1)?.uppercase() ?: "D", p.accent, p.accentSoft)
     }
 }

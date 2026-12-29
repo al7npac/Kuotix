@@ -2,6 +2,7 @@ package com.kuotix.app.ui.components
 
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
@@ -15,6 +16,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Inbox
+import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
@@ -30,11 +32,15 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.kuotix.app.ui.theme.LocalKuotixPalette
 
-val CardShape = RoundedCornerShape(16.dp)
+val CardShape = RoundedCornerShape(20.dp)
+val TileShape = RoundedCornerShape(14.dp)
+val PillShape = RoundedCornerShape(10.dp)
 
 @Composable
 fun AppCard(
@@ -222,6 +228,100 @@ fun InlineMessage(
             Text(message, style = MaterialTheme.typography.bodySmall, modifier = Modifier.weight(1f))
             if (onDismiss != null) {
                 TextButton(onClick = onDismiss) { Text("Cerrar", color = color) }
+            }
+        }
+    }
+}
+
+/** Rounded tinted square with an icon or initial, used for categories and debt platforms. */
+@Composable
+fun IconTile(
+    label: String? = null,
+    icon: ImageVector? = null,
+    color: Color = LocalKuotixPalette.current.accent,
+    softColor: Color = LocalKuotixPalette.current.accentSoft,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier.size(40.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Card(
+            shape = TileShape,
+            colors = CardDefaults.cardColors(containerColor = softColor, contentColor = color)
+        ) {
+            Box(Modifier.size(40.dp), contentAlignment = Alignment.Center) {
+                if (icon != null) {
+                    Icon(icon, contentDescription = null, modifier = Modifier.size(20.dp))
+                } else {
+                    Text(
+                        label?.take(1)?.uppercase() ?: "·",
+                        style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.ExtraBold)
+                    )
+                }
+            }
+        }
+    }
+}
+
+/** Compact metric tile used for rates, monthly summary and insights. */
+@Composable
+fun MetricTile(
+    label: String,
+    value: String,
+    valueColor: Color = LocalKuotixPalette.current.onBackground,
+    softColor: Color? = null,
+    borderColor: Color? = null,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalKuotixPalette.current
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = TileShape,
+        colors = CardDefaults.cardColors(
+            containerColor = softColor ?: p.background,
+            contentColor = p.onBackground
+        ),
+        border = borderColor?.let { BorderStroke(1.dp, it) }
+    ) {
+        Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            Text(label, style = MaterialTheme.typography.labelMedium, color = p.muted)
+            Text(
+                value,
+                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                color = valueColor
+            )
+        }
+    }
+}
+
+/** In-flow advice strip using the strict warning accent (never a toast or dialog). */
+@Composable
+fun TipStrip(
+    title: String,
+    body: String,
+    modifier: Modifier = Modifier
+) {
+    val p = LocalKuotixPalette.current
+    Card(
+        modifier = modifier.fillMaxWidth(),
+        shape = TileShape,
+        colors = CardDefaults.cardColors(containerColor = p.warningSoft, contentColor = p.warning)
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth().padding(12.dp),
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.Top
+        ) {
+            Icon(
+                Icons.Outlined.Info,
+                contentDescription = null,
+                tint = p.warning,
+                modifier = Modifier.size(18.dp)
+            )
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                Text(title, style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold), color = p.warning)
+                Text(body, style = MaterialTheme.typography.bodySmall, color = p.onBackground)
             }
         }
     }

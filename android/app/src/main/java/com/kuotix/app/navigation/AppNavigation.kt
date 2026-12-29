@@ -18,6 +18,8 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.AccountBalanceWallet
+import androidx.compose.material.icons.filled.Brightness4
+import androidx.compose.material.icons.filled.Brightness7
 import androidx.compose.material.icons.filled.CurrencyExchange
 import androidx.compose.material.icons.filled.Home
 import androidx.compose.material.icons.filled.Notifications
@@ -58,6 +60,7 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.kuotix.app.BuildConfig
+import com.kuotix.app.core.theme.ThemeMode
 import com.kuotix.app.core.update.UpdateManager
 import com.kuotix.app.core.update.UpdateUiState
 import com.kuotix.app.data.repository.AuthRepository
@@ -70,6 +73,7 @@ import com.kuotix.app.feature.debts.DebtsScreen
 import com.kuotix.app.feature.home.HomeScreen
 import com.kuotix.app.feature.main.MainViewModel
 import com.kuotix.app.feature.main.dueLabel
+import com.kuotix.app.feature.main.todayHeaderLabel
 import com.kuotix.app.feature.movements.MovementsScreen
 import com.kuotix.app.feature.settings.SettingsScreen
 import com.kuotix.app.feature.update.UpdateAccordionStrip
@@ -145,7 +149,7 @@ fun AppNavigation(
     val greeting = state.dashboard?.profile?.name?.substringBefore(' ')
         ?: authRepository.getUserName().substringBefore(' ')
     val headerTitle = if (currentRoute == Dest.Home.route) {
-        if (greeting.isBlank()) "Hola" else "Hola, $greeting"
+        if (greeting.isBlank()) "Hola 👋" else "Hola, $greeting 👋"
     } else {
         TABS.firstOrNull { it.route == currentRoute }?.label
             ?: if (currentRoute == Dest.Devices.route) "Dispositivos" else "Configuración"
@@ -155,35 +159,50 @@ fun AppNavigation(
         containerColor = p.background,
         topBar = {
             Surface(color = p.background, modifier = Modifier.fillMaxWidth().statusBarsPadding()) {
-                Row(
-                    modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    if (isSecondary) {
-                        IconButton(onClick = { navController.popBackStack() }) {
-                            Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
-                        }
-                    }
-                    Text(
-                        headerTitle,
-                        style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                        modifier = Modifier.weight(1f)
-                    )
-                    BadgedBox(
-                        badge = {
-                            if (upcoming.isNotEmpty()) {
-                                Badge(containerColor = p.warning) { Text("${upcoming.size}") }
+                Column(Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        if (isSecondary) {
+                            IconButton(onClick = { navController.popBackStack() }) {
+                                Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = "Volver")
                             }
                         }
-                    ) {
-                        IconButton(onClick = { showAlerts = true }) {
-                            Icon(Icons.Filled.Notifications, contentDescription = "Notificaciones")
+                        Column(Modifier.weight(1f)) {
+                            Text(
+                                todayHeaderLabel(),
+                                style = MaterialTheme.typography.labelMedium,
+                                color = p.muted
+                            )
+                            Text(
+                                headerTitle,
+                                style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.ExtraBold),
+                                maxLines = 1
+                            )
                         }
-                    }
-                    IconButton(onClick = {
-                        navController.navigate(Dest.Settings.route) { launchSingleTop = true }
-                    }) {
-                        Icon(Icons.Filled.Settings, contentDescription = "Configuración")
+                        IconButton(onClick = {
+                            mainViewModel.setThemeMode(if (theme.mode == ThemeMode.DARK) ThemeMode.LIGHT else ThemeMode.DARK)
+                        }) {
+                            Icon(
+                                if (theme.mode == ThemeMode.DARK) Icons.Filled.Brightness7 else Icons.Filled.Brightness4,
+                                contentDescription = if (theme.mode == ThemeMode.DARK) "Modo claro" else "Modo oscuro",
+                                tint = if (theme.mode == ThemeMode.DARK) p.warning else p.muted
+                            )
+                        }
+                        BadgedBox(
+                            badge = {
+                                if (upcoming.isNotEmpty()) {
+                                    Badge(containerColor = p.danger) { Text("${upcoming.size}") }
+                                }
+                            }
+                        ) {
+                            IconButton(onClick = { showAlerts = true }) {
+                                Icon(Icons.Filled.Notifications, contentDescription = "Notificaciones")
+                            }
+                        }
+                        IconButton(onClick = {
+                            navController.navigate(Dest.Settings.route) { launchSingleTop = true }
+                        }) {
+                            Icon(Icons.Filled.Settings, contentDescription = "Configuración")
+                        }
                     }
                 }
             }
@@ -240,6 +259,7 @@ fun AppNavigation(
                         state = state,
                         privacy = theme.privacy,
                         onOpenMovements = { navController.navigate(Dest.Movements.route) },
+                        onOpenDebts = { navController.navigate(Dest.Debts.route) },
                         onOpenSettings = { navController.navigate(Dest.Settings.route) }
                     )
                 }

@@ -21,6 +21,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.kuotix.app.BuildConfig
 import com.kuotix.app.core.finance.Money
@@ -33,7 +34,9 @@ import com.kuotix.app.feature.main.SalaryModal
 import com.kuotix.app.feature.main.frequencyLabel
 import com.kuotix.app.ui.components.AppCard
 import com.kuotix.app.ui.components.AppField
+import com.kuotix.app.ui.components.IconTile
 import com.kuotix.app.ui.components.InlineMessage
+import com.kuotix.app.ui.components.Pill
 import com.kuotix.app.ui.components.PrimaryButton
 import com.kuotix.app.ui.components.SectionTitle
 import com.kuotix.app.ui.components.SecondaryButton
@@ -66,7 +69,7 @@ fun SettingsScreen(
         state.message?.let { InlineMessage(it, onDismiss = viewModel::consumeMessage) }
 
         // Perfil
-        SectionTitle("Perfil")
+        SettingHeader("U", "Perfil / Usuario")
         AppCard {
             AppField(value = name, onValueChange = { name = it }, label = "Nombre")
             Text("Correo: $userEmail · Rol: ${if (role == "owner") "Propietario" else "Usuario"}", style = MaterialTheme.typography.bodySmall, color = p.muted)
@@ -80,7 +83,7 @@ fun SettingsScreen(
         }
 
         // Tasas por defecto (solo lectura)
-        SectionTitle("Tasas por defecto")
+        SettingHeader("$", "Tasas de referencia (Bs)")
         AppCard {
             val rates = dash?.rates.orEmpty()
             Text("BCV (Oficial): Bs. ${Money.formatNumber(Money.bcvRate(rates))} por USD", style = MaterialTheme.typography.bodySmall)
@@ -96,7 +99,7 @@ fun SettingsScreen(
         }
 
         // Apariencia
-        SectionTitle("Apariencia")
+        SettingHeader("A", "Apariencia")
         AppCard {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
                 Text("Modo oscuro", style = MaterialTheme.typography.bodyMedium)
@@ -112,7 +115,7 @@ fun SettingsScreen(
         }
 
         // Sueldos fijos CRUD
-        SectionTitle("Sueldos fijos", "+ Nuevo") { showNewSalary = true }
+        SettingHeader("S", "Sueldo Fijo", "+ Añadir") { showNewSalary = true }
         val salaries = dash?.salaries.orEmpty()
         if (salaries.isEmpty()) {
             AppCard {
@@ -121,17 +124,25 @@ fun SettingsScreen(
         } else {
             salaries.forEach { salary ->
                 AppCard {
-                    Text(salary.name, style = MaterialTheme.typography.titleSmall)
-                    Text(
-                        "${Money.format(Money.bd(salary.amount), salary.currency)} · ${frequencyLabel(salary.frequency)} · día ${salary.payDay}" +
-                            if (!salary.account.isNullOrBlank()) " · ${salary.account}" else "",
-                        style = MaterialTheme.typography.bodySmall,
-                        color = p.muted
-                    )
-                    Text(if (salary.active) "Activo" else "Inactivo", style = MaterialTheme.typography.labelSmall, color = if (salary.active) p.accent else p.warning)
-                    Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+                        Column(Modifier.weight(1f)) {
+                            Text(salary.name, style = MaterialTheme.typography.titleSmall)
+                            Text(
+                                "${Money.format(Money.bd(salary.amount), salary.currency)} · ${frequencyLabel(salary.frequency)} · día ${salary.payDay}" +
+                                    if (!salary.account.isNullOrBlank()) " · ${salary.account}" else "",
+                                style = MaterialTheme.typography.bodySmall,
+                                color = p.muted
+                            )
+                        }
+                        Pill(
+                            text = if (salary.active) "Activo" else "Pausado",
+                            color = if (salary.active) p.accent else p.warning,
+                            softColor = if (salary.active) p.accentSoft else p.warningSoft
+                        )
+                    }
+                    Row(horizontalArrangement = Arrangement.spacedBy(2.dp)) {
+                        TextButton(onClick = { scope.launch { viewModel.collectSalary(salary.uuid) } }) { Text("Cobrar", color = p.accent) }
                         TextButton(onClick = { salaryModal = salary }) { Text("Editar") }
-                        TextButton(onClick = { scope.launch { viewModel.collectSalary(salary.uuid) } }) { Text("Cobrar") }
                         TextButton(onClick = {
                             scope.launch {
                                 viewModel.saveSalary(
@@ -140,7 +151,7 @@ fun SettingsScreen(
                                 )
                             }
                         }) { Text(if (salary.active) "Pausar" else "Activar") }
-                        TextButton(onClick = { scope.launch { viewModel.deleteSalary(salary.uuid) } }) { Text("Eliminar") }
+                        TextButton(onClick = { scope.launch { viewModel.deleteSalary(salary.uuid) } }) { Text("Eliminar", color = p.danger) }
                     }
                 }
             }
@@ -148,7 +159,7 @@ fun SettingsScreen(
 
         // Dispositivos (solo owner)
         if (role == "owner" && onOpenDevices != null) {
-            SectionTitle("Dispositivos")
+            SettingHeader("D", "Dispositivos")
             AppCard {
                 Text("Administra los dispositivos y solicitudes de acceso a tu cuenta.", style = MaterialTheme.typography.bodySmall, color = p.muted)
                 SecondaryButton("Abrir dispositivos", onClick = onOpenDevices)
@@ -156,7 +167,7 @@ fun SettingsScreen(
         }
 
         // Versión y actualizaciones
-        SectionTitle("Versión y actualizaciones")
+        SettingHeader("v", "Versión y actualizaciones")
         AppCard {
             Text("Kuotix v${BuildConfig.VERSION_NAME} (${BuildConfig.VERSION_CODE})", style = MaterialTheme.typography.bodyMedium)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -198,5 +209,24 @@ fun SettingsScreen(
             },
             onDismiss = { salaryModal = null }
         )
+    }
+}
+
+@Composable
+private fun SettingHeader(
+    letter: String,
+    title: String,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
+) {
+    val p = LocalKuotixPalette.current
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            IconTile(label = letter, color = p.accent, softColor = p.accentSoft)
+            Text(title, style = MaterialTheme.typography.titleMedium.copy(fontWeight = FontWeight.Bold))
+        }
+        if (actionLabel != null && onAction != null) {
+            TextButton(onClick = onAction) { Text(actionLabel, color = p.accent) }
+        }
     }
 }

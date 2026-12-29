@@ -9,6 +9,14 @@ import java.util.Locale
 private val veLocale = Locale("es", "VE")
 private val dateFormatter = DateTimeFormatter.ofPattern("d MMM yyyy", veLocale)
 private val shortDateFormatter = DateTimeFormatter.ofPattern("d MMM", veLocale)
+private val longDateFormatter = DateTimeFormatter.ofPattern("EEEE, d 'de' MMMM", veLocale)
+private val monthFormatter = DateTimeFormatter.ofPattern("MMMM", veLocale)
+
+fun todayHeaderLabel(): String = LocalDate.now().format(longDateFormatter)
+    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(veLocale) else it.toString() }
+
+fun currentMonthLabel(): String = LocalDate.now().format(monthFormatter)
+    .replaceFirstChar { if (it.isLowerCase()) it.titlecase(veLocale) else it.toString() }
 
 fun parseDate(iso: String?): LocalDate? = runCatching {
     when {
